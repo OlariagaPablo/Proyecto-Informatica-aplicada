@@ -14,7 +14,6 @@
     "electron": "^38.1.1"
   },
   "dependencies": {
-    "bcryptjs": "^3.0.3",
     "sqlite": "^5.1.1",
     "sqlite3": "^5.1.7"
   }
