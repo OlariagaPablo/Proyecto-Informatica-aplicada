@@ -44,17 +44,9 @@ body {
   border-radius: 8px;
 }
 
-.sidebar i {
-  font-size: 20px;
+.sidebar img {
   width: 20px;
-  text-align: center;
-  flex-shrink: 0;
-}
-
-.sidebar-divider {
-  height: 1px;
-  background: #eee;
-  margin: 14px 20px;
+  height: 20px;
 }
 
 /* ==== MAIN ==== */
@@ -95,19 +87,12 @@ body {
 
 .header-actions {
   display: flex;
-  align-items: center;
   gap: 10px;
 }
 
-.header-actions a {
-  text-decoration: none;
-  color: #333;
-  display: inline-flex;
-}
-
 .icon-small {
-  font-size: 24px;
-  color: #333;
+  width: 24px;
+  height: 24px;
   cursor: pointer;
   transition: transform 0.2s;
 }
@@ -131,9 +116,9 @@ body {
   text-align: center;
 }
 
-.card-icon i {
-  font-size: 32px;
-  color: #d4537e; /* rosa acento, a tono con el fondo */
+.card-icon img {
+  width: 32px;
+  height: 32px;
 }
 
 .card-number {
