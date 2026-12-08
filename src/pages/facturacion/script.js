@@ -37,48 +37,191 @@ function formatearFecha(valor) {
 
 // ---------- Funciones Backend ----------
 
-async function getFacturacion() {
-    try {
-        const facturacion = await window.facturacionAPI.getFacturacion();
-        return facturacion;
-    } catch (error) {
-        console.error("Error al obtener facturación:", error);
-        return [];
-    }   
+async function getFacturacionResumen() {
+  try {
+    return await window.facturacionAPI.getFacturacionResumen();
+  } catch (error) {
+    console.error("Error al obtener el resumen de facturación:", error);
+    return null;
+  }
 }
 
-function actualizarFacturacionCount(cantidad) {
-  const contador = document.getElementById("facturacion-count");
-  if (contador) contador.textContent = cantidad;
+function actualizarResumen(resumen) {
+  const r = resumen || {};
+  const setTexto = (id, valor) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = valor;
+  };
+
+  setTexto("resumen-total", formatearMoneda(r.total_facturado));
+  setTexto("resumen-cobrado", formatearMoneda(r.total_cobrado));
+  setTexto("resumen-saldo", formatearMoneda(r.saldo_pendiente));
+  setTexto("facturacion-count", r.cantidad ?? 0);
+  setTexto("resumen-promedio", formatearMoneda(r.promedio));
+}
+
+const ESTADOS_FACTURA = {
+  pagada: { texto: "Pagada", clase: "estado-pagada" },
+  parcial: { texto: "Parcial", clase: "estado-parcial" },
+  pendiente: { texto: "Pendiente", clase: "estado-pendiente" }
+};
+
+function badgeEstado(estado) {
+  const info = ESTADOS_FACTURA[estado] || ESTADOS_FACTURA.pendiente;
+  return `<span class="estado-badge ${info.clase}">${info.texto}</span>`;
 }
 
 async function cargarFacturacion() {
-    const contenedor = document.getElementById("contenedor");
-    contenedor.innerHTML = ""; // Limpia el contenedor antes de cargar los datos
-    const facturacion = await getFacturacion();
+  const contenedor = document.getElementById("contenedor");
+  if (!contenedor) return;
 
-    actualizarFacturacionCount(facturacion.length);
+  contenedor.innerHTML = '<p class="contador">Cargando facturas...</p>';
 
-    if (facturacion.length === 0) {
-      contenedor.innerHTML = '<p class="contador">Todavía no hay facturas cargadas.</p>';
+  const data = await getFacturacionResumen();
+
+  if (!data) {
+    actualizarResumen(null);
+    contenedor.innerHTML = '<p class="contador">No se pudo cargar la facturación.</p>';
+    return;
+  }
+
+  const { facturas, resumen } = data;
+  actualizarResumen(resumen);
+
+  contenedor.innerHTML = "";
+
+  if (!facturas || facturas.length === 0) {
+    contenedor.innerHTML = '<p class="contador">Todavía no hay facturas cargadas.</p>';
+    return;
+  }
+
+  facturas.forEach((factura) => {
+    const saldo = Number(factura.saldo) || 0;
+    const facturaDiv = document.createElement("div");
+    facturaDiv.classList.add("factura-item");
+    facturaDiv.innerHTML = `
+      <div class="factura-info">
+        <p class="factura-titulo">Factura #${factura.id_facturacion} ${badgeEstado(factura.estado)}</p>
+        <p class="factura-meta">${factura.tipo_proyecto || "Proyecto sin tipo"} · Código: ${factura.codigo_proyecto || "-"}</p>
+        <p class="factura-meta">Cliente: ${factura.nombre_cliente || "-"}</p>
+        <p class="factura-meta">Fecha: ${formatearFecha(factura.fecha_facturacion)}</p>
+      </div>
+      <div class="factura-derecha">
+        <div class="factura-monto">${formatearMoneda(factura.monto_factura)}</div>
+        <p class="factura-meta">Pagado: ${formatearMoneda(factura.total_pagado)}</p>
+        <p class="factura-meta ${saldo > 0 ? "saldo-pendiente" : "saldo-ok"}">Saldo: ${formatearMoneda(saldo)}</p>
+        <button class="btn-detalle" type="button" data-id="${factura.id_facturacion}">Ver detalle</button>
+      </div>
+    `;
+    contenedor.appendChild(facturaDiv);
+  });
+
+  contenedor.querySelectorAll(".btn-detalle").forEach((btn) => {
+    btn.addEventListener("click", () => abrirDetalle(btn.dataset.id));
+  });
+}
+
+// ---------- Detalle de factura (modal) ----------
+
+function cerrarDetalle() {
+  const modal = document.getElementById("modal-detalle");
+  if (!modal) return;
+  modal.hidden = true;
+  document.body.classList.remove("modal-abierto");
+}
+
+async function abrirDetalle(id) {
+  const modal = document.getElementById("modal-detalle");
+  const contenido = document.getElementById("detalle-contenido");
+  const titulo = document.getElementById("modal-titulo");
+  if (!modal || !contenido) return;
+
+  contenido.innerHTML = '<p class="contador">Cargando detalle...</p>';
+  modal.hidden = false;
+  document.body.classList.add("modal-abierto");
+
+  try {
+    const detalle = await window.facturacionAPI.getFacturaDetalle(id);
+
+    if (!detalle) {
+      contenido.innerHTML = '<p class="contador">No se encontró la factura.</p>';
       return;
     }
 
-    facturacion.forEach(factura => {
-        const facturaDiv = document.createElement("div");
-        facturaDiv.classList.add("factura-item");
-        facturaDiv.innerHTML = `
-            <div class="factura-info">
-              <p class="factura-titulo">Factura #${factura.id_facturacion}</p>
-              <p class="factura-meta">${factura.tipo_proyecto || "Proyecto sin tipo"} · Código: ${factura.codigo_proyecto || "-"}</p>
-              <p class="factura-meta">Cliente: ${factura.nombre_cliente || "-"}</p>
-              <p class="factura-meta">Fecha: ${formatearFecha(factura.fecha_facturacion)}</p>
-            </div>
-            <div class="factura-monto">${formatearMoneda(factura.costo_proyecto)}</div>
-        `;
-        contenedor.appendChild(facturaDiv);
-    });
+    if (titulo) titulo.textContent = `Factura #${detalle.id_facturacion}`;
+
+    const items = Array.isArray(detalle.items) ? detalle.items : [];
+    const pagos = Array.isArray(detalle.pagos) ? detalle.pagos : [];
+    const montoFactura = Number(detalle.costo_presupuestado) || 0;
+    const totalItems = Number(detalle.total_facturado) || 0;
+    const totalPagado = Number(detalle.total_pagado) || 0;
+    const saldo = montoFactura - totalPagado;
+    const cliente = [detalle.cliente_nombre, detalle.cliente_apellido].filter(Boolean).join(" ") || "-";
+
+    const filasItems = items.length
+      ? items.map((item) => `
+          <tr>
+            <td>${item.descripcion || "-"}</td>
+            <td>${item.cantidad}</td>
+            <td>${formatearMoneda(item.precio_unitario)}</td>
+            <td>${formatearMoneda(Number(item.cantidad) * Number(item.precio_unitario))}</td>
+          </tr>`).join("")
+      : '<tr><td colspan="4" class="tabla-vacia">Sin ítems cargados.</td></tr>';
+
+    const filasPagos = pagos.length
+      ? pagos.map((pago) => `
+          <tr>
+            <td>${formatearFecha(pago.fecha)}</td>
+            <td>${pago.metodo_pago || "-"}</td>
+            <td>${formatearMoneda(pago.monto_pago)}</td>
+            <td>${pago.estado || "-"}</td>
+          </tr>`).join("")
+      : '<tr><td colspan="4" class="tabla-vacia">Sin pagos registrados.</td></tr>';
+
+    contenido.innerHTML = `
+      <div class="detalle-resumen">
+        <div><span>Cliente</span><strong>${cliente}</strong></div>
+        <div><span>Proyecto</span><strong>${detalle.tipo_proyecto || "-"}${detalle.codigo_proyecto ? " · " + detalle.codigo_proyecto : ""}</strong></div>
+        <div><span>Fecha</span><strong>${formatearFecha(detalle.fecha)}</strong></div>
+        <div><span>Monto facturado</span><strong>${formatearMoneda(montoFactura)}</strong></div>
+        <div><span>Total ítems</span><strong>${formatearMoneda(totalItems)}</strong></div>
+        <div><span>Total pagado</span><strong>${formatearMoneda(totalPagado)}</strong></div>
+        <div><span>Saldo</span><strong class="${saldo > 0 ? "saldo-pendiente" : "saldo-ok"}">${formatearMoneda(saldo)}</strong></div>
+      </div>
+
+      <h3>Ítems</h3>
+      <div class="tabla-scroll">
+        <table class="detalle-tabla">
+          <thead>
+            <tr><th>Descripción</th><th>Cant.</th><th>Precio unit.</th><th>Subtotal</th></tr>
+          </thead>
+          <tbody>${filasItems}</tbody>
+        </table>
+      </div>
+
+      <h3>Pagos</h3>
+      <div class="tabla-scroll">
+        <table class="detalle-tabla">
+          <thead>
+            <tr><th>Fecha</th><th>Método</th><th>Monto</th><th>Estado</th></tr>
+          </thead>
+          <tbody>${filasPagos}</tbody>
+        </table>
+      </div>
+    `;
+  } catch (error) {
+    console.error("Error al obtener detalle de factura:", error);
+    contenido.innerHTML = '<p class="contador">No se pudo cargar el detalle.</p>';
+  }
 }
+
+document.getElementById("btn-cerrar-modal")?.addEventListener("click", cerrarDetalle);
+document.getElementById("modal-detalle")?.addEventListener("click", (e) => {
+  if (e.target.id === "modal-detalle") cerrarDetalle();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") cerrarDetalle();
+});
 
 // ---------- Crear (agregarFacturacion.html) ----------
 

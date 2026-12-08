@@ -47,6 +47,7 @@ import {
 
      // Funciones de Facturación
     getFacturas,
+    getFacturasResumen,
     crearFactura,
 
     // Productos del proyecto
@@ -351,6 +352,12 @@ ipcMain.handle("delete-empleado", requireRole('administrador')(withAudit('Emplea
 ipcMain.handle("get-facturacion", requireRole('administrador')(withAudit('Facturación', 'acceso')(
     async () => {
         return await getFacturas();
+    }
+)));
+
+ipcMain.handle("get-facturacion-resumen", requireRole('administrador')(withAudit('Facturación', 'acceso')(
+    async () => {
+        return await getFacturasResumen();
     }
 )));
 

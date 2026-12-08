@@ -1179,6 +1179,77 @@ export const getFacturas = () => {
     );
   });
 };
+
+// Resumen de facturación: una sola consulta con agregados por factura.
+// El monto de la factura es el costo del proyecto (P.costo), que es el
+// dato que siempre existe; ítems y pagos se muestran como complemento.
+// Se usan LEFT JOIN para no perder facturas cuyo proyecto o cliente
+// haya sido eliminado.
+export const getFacturasResumen = () => {
+  return new Promise((resolve, reject) => {
+    const database = getDbOrThrow();
+    database.all(
+      `SELECT F.id_facturacion, F.fecha AS fecha_facturacion,
+              F.id_proyecto,
+              P.tipo AS tipo_proyecto, P.costo AS monto_factura,
+              P.duracion AS duracion_dias, P.direccion AS ubicacion_proyecto,
+              P.codigo AS codigo_proyecto,
+              C.nombre AS nombre_cliente, C.telefono AS telefono_cliente, C.id_cliente,
+              COALESCE((
+                SELECT SUM(I.cantidad * I.precio_unitario)
+                FROM ItemFactura I
+                WHERE I.id_facturacion = F.id_facturacion
+              ), 0) AS total_items,
+              COALESCE((
+                SELECT SUM(R.monto_pago)
+                FROM RegistroPagos R
+                WHERE R.id_facturacion = F.id_facturacion
+              ), 0) AS total_pagado
+       FROM Facturacion F
+       LEFT JOIN Proyecto P ON F.id_proyecto = P.id_proyecto
+       LEFT JOIN Cliente C ON P.id_cliente = C.id_cliente
+       ORDER BY F.fecha DESC, F.id_facturacion DESC`,
+      (err, rows) => {
+        if (err) return reject(err);
+
+        const facturas = rows.map((row) => {
+          const monto = Number(row.monto_factura) || 0;
+          const pagado = Number(row.total_pagado) || 0;
+          const saldo = monto - pagado;
+
+          let estado = 'pendiente';
+          if (monto > 0 && pagado >= monto) estado = 'pagada';
+          else if (pagado > 0) estado = 'parcial';
+
+          return {
+            ...row,
+            monto_factura: monto,
+            total_items: Number(row.total_items) || 0,
+            total_pagado: pagado,
+            saldo,
+            estado
+          };
+        });
+
+        const totalFacturado = facturas.reduce((acc, f) => acc + f.monto_factura, 0);
+        const totalCobrado = facturas.reduce((acc, f) => acc + f.total_pagado, 0);
+        const cantidad = facturas.length;
+
+        resolve({
+          facturas,
+          resumen: {
+            cantidad,
+            total_facturado: totalFacturado,
+            total_cobrado: totalCobrado,
+            saldo_pendiente: totalFacturado - totalCobrado,
+            promedio: cantidad > 0 ? totalFacturado / cantidad : 0
+          }
+        });
+      }
+    );
+  });
+};
+
  
 // ======================================
 // ===  ITEMS DE FACTURA  ==============
@@ -1344,8 +1415,8 @@ export const getFacturaDetalle = (id_facturacion) => {
               P.tipo AS tipo_proyecto, P.codigo AS codigo_proyecto, P.costo AS costo_presupuestado,
               C.nombre AS cliente_nombre, C.apellido AS cliente_apellido
        FROM Facturacion F
-       INNER JOIN Proyecto P ON F.id_proyecto = P.id_proyecto
-       INNER JOIN Cliente C ON P.id_cliente = C.id_cliente
+       LEFT JOIN Proyecto P ON F.id_proyecto = P.id_proyecto
+       LEFT JOIN Cliente C ON P.id_cliente = C.id_cliente
        WHERE F.id_facturacion = ?`,
       [id_facturacion],
       (err, factura) => {

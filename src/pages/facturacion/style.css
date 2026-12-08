@@ -362,3 +362,239 @@ body {
   color: #1b5e20;
   white-space: nowrap;
 }
+
+/* ==== RESUMEN DE FACTURACIÓN ==== */
+
+.facturacion-resumen {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.resumen-card {
+  background: #fff;
+  border: 1px solid #e6d7ef;
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+}
+
+.resumen-label {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #777;
+}
+
+.resumen-valor {
+  font-size: 20px;
+  color: #1b5e20;
+}
+
+.resumen-card--total .resumen-valor {
+  color: #4a148c;
+}
+
+.resumen-card--cobrado .resumen-valor {
+  color: #1b5e20;
+}
+
+.resumen-card--saldo .resumen-valor {
+  color: #b71c1c;
+}
+
+.factura-derecha {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  text-align: right;
+}
+
+.factura-derecha .factura-meta {
+  margin: 0;
+}
+
+.saldo-pendiente {
+  color: #b71c1c;
+  font-weight: 600;
+}
+
+.saldo-ok {
+  color: #1b5e20;
+  font-weight: 600;
+}
+
+.estado-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.estado-pagada {
+  background: #e8f5e9;
+  color: #1b5e20;
+}
+
+.estado-parcial {
+  background: #fff8e1;
+  color: #b26a00;
+}
+
+.estado-pendiente {
+  background: #ffebee;
+  color: #b71c1c;
+}
+
+.btn-detalle {
+  margin-top: 6px;
+  background: #ede7f6;
+  color: #4a148c;
+  border: none;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.btn-detalle:hover {
+  background: #d1c4e9;
+}
+
+/* ==== MODAL DE DETALLE ==== */
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 1000;
+}
+
+.modal-overlay[hidden] {
+  display: none;
+}
+
+.modal-contenido {
+  background: #fff;
+  border-radius: 16px;
+  width: min(760px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 24px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.btn-cerrar-modal {
+  border: none;
+  background: transparent;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+  color: #666;
+}
+
+.btn-cerrar-modal:hover {
+  color: #000;
+}
+
+.detalle-resumen {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.detalle-resumen > div {
+  background: #faf7fc;
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.detalle-resumen span {
+  font-size: 12px;
+  color: #777;
+}
+
+.detalle-resumen strong {
+  font-size: 15px;
+  color: #222;
+}
+
+.detalle-contenido h3 {
+  margin: 18px 0 8px;
+  font-size: 15px;
+  color: #4a148c;
+}
+
+.tabla-scroll {
+  overflow-x: auto;
+}
+
+.detalle-tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.detalle-tabla th,
+.detalle-tabla td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid #eee;
+}
+
+.detalle-tabla th {
+  background: #f7f2fa;
+  color: #555;
+  font-weight: 600;
+}
+
+.detalle-tabla .tabla-vacia {
+  text-align: center;
+  color: #888;
+}
+
+body.modal-abierto {
+  overflow: hidden;
+}
+
+@media (max-width: 600px) {
+  .factura-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .factura-derecha {
+    align-items: flex-start;
+    text-align: left;
+  }
+}
