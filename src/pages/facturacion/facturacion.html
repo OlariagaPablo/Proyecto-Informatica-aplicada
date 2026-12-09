@@ -14,10 +14,41 @@
       <button id="btn-add-factura" class="btn-agregar">+ Agregar</button>
     </header>
 
-    <p class="contador">Total de Facturas: <span id="facturacion-count">0</span></p>
+    <section class="facturacion-resumen" id="facturacion-resumen" aria-live="polite">
+      <article class="resumen-card resumen-card--total">
+        <span class="resumen-label">Total facturado</span>
+        <strong class="resumen-valor" id="resumen-total">$ 0,00</strong>
+      </article>
+      <article class="resumen-card resumen-card--cobrado">
+        <span class="resumen-label">Total cobrado</span>
+        <strong class="resumen-valor" id="resumen-cobrado">$ 0,00</strong>
+      </article>
+      <article class="resumen-card resumen-card--saldo">
+        <span class="resumen-label">Saldo pendiente</span>
+        <strong class="resumen-valor" id="resumen-saldo">$ 0,00</strong>
+      </article>
+      <article class="resumen-card">
+        <span class="resumen-label">Facturas</span>
+        <strong class="resumen-valor" id="facturacion-count">0</strong>
+      </article>
+      <article class="resumen-card">
+        <span class="resumen-label">Ticket promedio</span>
+        <strong class="resumen-valor" id="resumen-promedio">$ 0,00</strong>
+      </article>
+    </section>
 
     <main id="contenedor" class="clientes-lista">
     </main>
+  </div>
+
+  <div id="modal-detalle" class="modal-overlay" hidden>
+    <div class="modal-contenido" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
+      <header class="modal-header">
+        <h2 id="modal-titulo">Detalle de factura</h2>
+        <button type="button" id="btn-cerrar-modal" class="btn-cerrar-modal" aria-label="Cerrar">×</button>
+      </header>
+      <div id="detalle-contenido" class="detalle-contenido"></div>
+    </div>
   </div>
 
   <script src="script.js"></script>
