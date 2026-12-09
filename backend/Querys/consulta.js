@@ -1182,7 +1182,8 @@ export const getFacturas = () => {
 
 // Resumen de facturación: una sola consulta con agregados por factura.
 // El monto de la factura es el costo del proyecto (P.costo), que es el
-// dato que siempre existe; ítems y pagos se muestran como complemento.
+// dato que siempre existe. Una factura cargada se considera válida y sin
+// deuda, así que no se calculan estados, saldos ni pagos.
 // Se usan LEFT JOIN para no perder facturas cuyo proyecto o cliente
 // haya sido eliminado.
 export const getFacturasResumen = () => {
@@ -1199,12 +1200,7 @@ export const getFacturasResumen = () => {
                 SELECT SUM(I.cantidad * I.precio_unitario)
                 FROM ItemFactura I
                 WHERE I.id_facturacion = F.id_facturacion
-              ), 0) AS total_items,
-              COALESCE((
-                SELECT SUM(R.monto_pago)
-                FROM RegistroPagos R
-                WHERE R.id_facturacion = F.id_facturacion
-              ), 0) AS total_pagado
+              ), 0) AS total_items
        FROM Facturacion F
        LEFT JOIN Proyecto P ON F.id_proyecto = P.id_proyecto
        LEFT JOIN Cliente C ON P.id_cliente = C.id_cliente
@@ -1212,27 +1208,13 @@ export const getFacturasResumen = () => {
       (err, rows) => {
         if (err) return reject(err);
 
-        const facturas = rows.map((row) => {
-          const monto = Number(row.monto_factura) || 0;
-          const pagado = Number(row.total_pagado) || 0;
-          const saldo = monto - pagado;
-
-          let estado = 'pendiente';
-          if (monto > 0 && pagado >= monto) estado = 'pagada';
-          else if (pagado > 0) estado = 'parcial';
-
-          return {
-            ...row,
-            monto_factura: monto,
-            total_items: Number(row.total_items) || 0,
-            total_pagado: pagado,
-            saldo,
-            estado
-          };
-        });
+        const facturas = rows.map((row) => ({
+          ...row,
+          monto_factura: Number(row.monto_factura) || 0,
+          total_items: Number(row.total_items) || 0
+        }));
 
         const totalFacturado = facturas.reduce((acc, f) => acc + f.monto_factura, 0);
-        const totalCobrado = facturas.reduce((acc, f) => acc + f.total_pagado, 0);
         const cantidad = facturas.length;
 
         resolve({
@@ -1240,13 +1222,24 @@ export const getFacturasResumen = () => {
           resumen: {
             cantidad,
             total_facturado: totalFacturado,
-            total_cobrado: totalCobrado,
-            saldo_pendiente: totalFacturado - totalCobrado,
             promedio: cantidad > 0 ? totalFacturado / cantidad : 0
           }
         });
       }
     );
+  });
+};
+
+// Baja definitiva de una factura. Los ítems y pagos asociados se
+// eliminan en cascada (ItemFactura y RegistroPagos tienen ON DELETE
+// CASCADE, y la conexión activa PRAGMA foreign_keys = ON).
+export const eliminarFactura = (id_facturacion) => {
+  return new Promise((resolve, reject) => {
+    const database = getDbOrThrow();
+    database.run('DELETE FROM Facturacion WHERE id_facturacion = ?', id_facturacion, function (err) {
+      if (err) reject(err);
+      else resolve({ changes: this.changes });
+    });
   });
 };
 

@@ -49,6 +49,7 @@ import {
     getFacturas,
     getFacturasResumen,
     crearFactura,
+    eliminarFactura,
 
     // Productos del proyecto
     asignarProductoProyecto,
@@ -358,6 +359,12 @@ ipcMain.handle("get-facturacion", requireRole('administrador')(withAudit('Factur
 ipcMain.handle("get-facturacion-resumen", requireRole('administrador')(withAudit('Facturación', 'acceso')(
     async () => {
         return await getFacturasResumen();
+    }
+)));
+
+ipcMain.handle("delete-factura", requireRole('administrador')(withAudit('Facturación', 'baja')(
+    async (event, id_facturacion) => {
+        return await eliminarFactura(id_facturacion);
     }
 )));
 

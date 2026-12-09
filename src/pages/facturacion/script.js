@@ -54,21 +54,8 @@ function actualizarResumen(resumen) {
   };
 
   setTexto("resumen-total", formatearMoneda(r.total_facturado));
-  setTexto("resumen-cobrado", formatearMoneda(r.total_cobrado));
-  setTexto("resumen-saldo", formatearMoneda(r.saldo_pendiente));
   setTexto("facturacion-count", r.cantidad ?? 0);
   setTexto("resumen-promedio", formatearMoneda(r.promedio));
-}
-
-const ESTADOS_FACTURA = {
-  pagada: { texto: "Pagada", clase: "estado-pagada" },
-  parcial: { texto: "Parcial", clase: "estado-parcial" },
-  pendiente: { texto: "Pendiente", clase: "estado-pendiente" }
-};
-
-function badgeEstado(estado) {
-  const info = ESTADOS_FACTURA[estado] || ESTADOS_FACTURA.pendiente;
-  return `<span class="estado-badge ${info.clase}">${info.texto}</span>`;
 }
 
 async function cargarFacturacion() {
@@ -96,21 +83,21 @@ async function cargarFacturacion() {
   }
 
   facturas.forEach((factura) => {
-    const saldo = Number(factura.saldo) || 0;
     const facturaDiv = document.createElement("div");
     facturaDiv.classList.add("factura-item");
     facturaDiv.innerHTML = `
       <div class="factura-info">
-        <p class="factura-titulo">Factura #${factura.id_facturacion} ${badgeEstado(factura.estado)}</p>
+        <p class="factura-titulo">Factura #${factura.id_facturacion}</p>
         <p class="factura-meta">${factura.tipo_proyecto || "Proyecto sin tipo"} · Código: ${factura.codigo_proyecto || "-"}</p>
         <p class="factura-meta">Cliente: ${factura.nombre_cliente || "-"}</p>
         <p class="factura-meta">Fecha: ${formatearFecha(factura.fecha_facturacion)}</p>
       </div>
       <div class="factura-derecha">
         <div class="factura-monto">${formatearMoneda(factura.monto_factura)}</div>
-        <p class="factura-meta">Pagado: ${formatearMoneda(factura.total_pagado)}</p>
-        <p class="factura-meta ${saldo > 0 ? "saldo-pendiente" : "saldo-ok"}">Saldo: ${formatearMoneda(saldo)}</p>
-        <button class="btn-detalle" type="button" data-id="${factura.id_facturacion}">Ver detalle</button>
+        <div class="factura-acciones">
+          <button class="btn-detalle" type="button" data-id="${factura.id_facturacion}">Ver detalle</button>
+          <button class="btn-eliminar-factura" type="button" data-id="${factura.id_facturacion}">Eliminar</button>
+        </div>
       </div>
     `;
     contenedor.appendChild(facturaDiv);
@@ -119,6 +106,30 @@ async function cargarFacturacion() {
   contenedor.querySelectorAll(".btn-detalle").forEach((btn) => {
     btn.addEventListener("click", () => abrirDetalle(btn.dataset.id));
   });
+
+  contenedor.querySelectorAll(".btn-eliminar-factura").forEach((btn) => {
+    btn.addEventListener("click", () => eliminarFactura(btn.dataset.id));
+  });
+}
+
+async function eliminarFactura(id) {
+  const confirmado = confirm(
+    `¿Eliminar la factura #${id}? Esta acción no se puede deshacer.`
+  );
+  if (!confirmado) return;
+
+  try {
+    const resultado = await window.facturacionAPI.deleteFactura(id);
+
+    if (!resultado || resultado.changes === 0) {
+      alert("La factura ya no existe.");
+    }
+
+    await cargarFacturacion();
+  } catch (error) {
+    console.error("Error al eliminar factura:", error);
+    alert("No se pudo eliminar la factura. Intentá de nuevo.");
+  }
 }
 
 // ---------- Detalle de factura (modal) ----------
@@ -151,11 +162,8 @@ async function abrirDetalle(id) {
     if (titulo) titulo.textContent = `Factura #${detalle.id_facturacion}`;
 
     const items = Array.isArray(detalle.items) ? detalle.items : [];
-    const pagos = Array.isArray(detalle.pagos) ? detalle.pagos : [];
     const montoFactura = Number(detalle.costo_presupuestado) || 0;
     const totalItems = Number(detalle.total_facturado) || 0;
-    const totalPagado = Number(detalle.total_pagado) || 0;
-    const saldo = montoFactura - totalPagado;
     const cliente = [detalle.cliente_nombre, detalle.cliente_apellido].filter(Boolean).join(" ") || "-";
 
     const filasItems = items.length
@@ -168,16 +176,6 @@ async function abrirDetalle(id) {
           </tr>`).join("")
       : '<tr><td colspan="4" class="tabla-vacia">Sin ítems cargados.</td></tr>';
 
-    const filasPagos = pagos.length
-      ? pagos.map((pago) => `
-          <tr>
-            <td>${formatearFecha(pago.fecha)}</td>
-            <td>${pago.metodo_pago || "-"}</td>
-            <td>${formatearMoneda(pago.monto_pago)}</td>
-            <td>${pago.estado || "-"}</td>
-          </tr>`).join("")
-      : '<tr><td colspan="4" class="tabla-vacia">Sin pagos registrados.</td></tr>';
-
     contenido.innerHTML = `
       <div class="detalle-resumen">
         <div><span>Cliente</span><strong>${cliente}</strong></div>
@@ -185,8 +183,6 @@ async function abrirDetalle(id) {
         <div><span>Fecha</span><strong>${formatearFecha(detalle.fecha)}</strong></div>
         <div><span>Monto facturado</span><strong>${formatearMoneda(montoFactura)}</strong></div>
         <div><span>Total ítems</span><strong>${formatearMoneda(totalItems)}</strong></div>
-        <div><span>Total pagado</span><strong>${formatearMoneda(totalPagado)}</strong></div>
-        <div><span>Saldo</span><strong class="${saldo > 0 ? "saldo-pendiente" : "saldo-ok"}">${formatearMoneda(saldo)}</strong></div>
       </div>
 
       <h3>Ítems</h3>
@@ -196,16 +192,6 @@ async function abrirDetalle(id) {
             <tr><th>Descripción</th><th>Cant.</th><th>Precio unit.</th><th>Subtotal</th></tr>
           </thead>
           <tbody>${filasItems}</tbody>
-        </table>
-      </div>
-
-      <h3>Pagos</h3>
-      <div class="tabla-scroll">
-        <table class="detalle-tabla">
-          <thead>
-            <tr><th>Fecha</th><th>Método</th><th>Monto</th><th>Estado</th></tr>
-          </thead>
-          <tbody>${filasPagos}</tbody>
         </table>
       </div>
     `;

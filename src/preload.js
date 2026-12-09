@@ -79,6 +79,7 @@ contextBridge.exposeInMainWorld("facturacionAPI", {
   getFacturacion: () => ipcRenderer.invoke("get-facturacion"),
   getFacturacionResumen: () => ipcRenderer.invoke("get-facturacion-resumen"),
   addFacturacion: (id_proyecto, fecha) => ipcRenderer.invoke("add-facturacion", id_proyecto, fecha),
+  deleteFactura: (id_facturacion) => ipcRenderer.invoke("delete-factura", id_facturacion),
   getFacturaDetalle: (id_facturacion) => ipcRenderer.invoke("get-factura-detalle", id_facturacion),
   agregarItemManual: (id_facturacion, item) => ipcRenderer.invoke("agregar-item-manual", id_facturacion, item),
   eliminarItemFactura: (id_item) => ipcRenderer.invoke("eliminar-item-factura", id_item),

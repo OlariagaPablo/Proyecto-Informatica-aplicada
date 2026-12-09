@@ -399,14 +399,6 @@ body {
   color: #4a148c;
 }
 
-.resumen-card--cobrado .resumen-valor {
-  color: #1b5e20;
-}
-
-.resumen-card--saldo .resumen-valor {
-  color: #b71c1c;
-}
-
 .factura-derecha {
   display: flex;
   flex-direction: column;
@@ -419,39 +411,10 @@ body {
   margin: 0;
 }
 
-.saldo-pendiente {
-  color: #b71c1c;
-  font-weight: 600;
-}
-
-.saldo-ok {
-  color: #1b5e20;
-  font-weight: 600;
-}
-
-.estado-badge {
-  display: inline-block;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 999px;
-  margin-left: 6px;
-  vertical-align: middle;
-}
-
-.estado-pagada {
-  background: #e8f5e9;
-  color: #1b5e20;
-}
-
-.estado-parcial {
-  background: #fff8e1;
-  color: #b26a00;
-}
-
-.estado-pendiente {
-  background: #ffebee;
-  color: #b71c1c;
+.factura-acciones {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
 }
 
 .btn-detalle {
@@ -468,6 +431,25 @@ body {
 
 .btn-detalle:hover {
   background: #d1c4e9;
+}
+
+.factura-acciones .btn-detalle {
+  margin-top: 0;
+}
+
+.btn-eliminar-factura {
+  background: #ffcdd2;
+  color: #b71c1c;
+  border: none;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.btn-eliminar-factura:hover {
+  background: #ef9a9a;
 }
 
 /* ==== MODAL DE DETALLE ==== */
