@@ -14,17 +14,38 @@
       <h1>Modificar Proveedor</h1>
     </div>
 
-    <form class="form-cliente">
-      <input type="text" id="mod-nombre" placeholder="Nombre" class="mod-nombre" required>
-      <input type="text" id="mod-direccion" placeholder="Dirección" class="mod-direccion">
-      <input type="text" id="mod-telefono" placeholder="Teléfono" class="mod-telefono">
-      <input type="email" id="mod-email" placeholder="Correo electrónico" class="mod-email">
-      <input type="text" id="mod-codigo_postal" placeholder="Código Postal" class="mod-codigo_postal">
+    <form id="form-modificar-proveedor" class="form-cliente" novalidate>
+      <div id="mensaje-error-duplicado"></div>
+
+      <div class="campo">
+        <input type="text" id="mod-nombre" placeholder="Nombre" class="mod-nombre">
+        <span class="error-msg" id="err-mod-nombre">Ingresá un nombre válido (2 a 80 caracteres).</span>
+      </div>
+
+      <div class="campo">
+        <input type="text" id="mod-direccion" placeholder="Dirección" class="mod-direccion">
+        <span class="error-msg" id="err-mod-direccion">Ingresá una dirección válida (3 a 100 caracteres).</span>
+      </div>
+
+      <div class="campo">
+        <input type="text" id="mod-telefono" placeholder="Teléfono" class="mod-telefono">
+        <span class="error-msg" id="err-mod-telefono">Ingresá un número de teléfono válido (7 a 15 dígitos).</span>
+      </div>
+
+      <div class="campo">
+        <input type="email" id="mod-email" placeholder="Correo electrónico" class="mod-email">
+        <span class="error-msg" id="err-mod-email">Ingresá un correo electrónico válido.</span>
+      </div>
+
+      <div class="campo">
+        <input type="text" id="mod-codigo_postal" placeholder="Código Postal" class="mod-codigo_postal">
+        <span class="error-msg" id="err-mod-codigo_postal">Ingresá un código postal válido (4 a 10 dígitos).</span>
+      </div>
 
       <div class="form-botones">
         <button type="button" class="btn-cancelar" onclick="window.history.back()">Cancelar</button>
         <button type="button" class="btn-cancelar" id="btn-eliminar">Eliminar</button>
-        <button type="button" class="btn-guardar" id="btn-guardar">Guardar Cambios</button>
+        <button type="submit" class="btn-guardar" id="btn-guardar">Guardar Cambios</button>
       </div>
     </form>
   </div>

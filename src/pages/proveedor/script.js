@@ -123,87 +123,132 @@ async function cargarProveedores() {
   obtenerIdProveedor();
 }
 
-// // ---------- CRUD: Validar  ----------
+// ---------- CRUD: Validaciones ----------
 
-const CAMPOS = ['nombre', 'direccion', 'telefono', 'email', 'codigo_postal'];
+const CAMPOS_PROVEEDOR = ['nombre', 'direccion', 'telefono', 'email', 'codigo_postal'];
 
+// Reglas por nombre base (los valores llegan recortados con trim)
 const REGLAS = {
-  nombre:       val => val.length > 0,
-  email:        val => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
-  telefono:     val => /^\+?\d{7,15}$/.test(val),
-  direccion:    val => /^[A-Za-zÁÉÍÓÚáéíóúñÑ.\s]+ \d{1,5}(.*)?$/.test(val),
-  codigo_postal:val => /^\d{4,10}$/.test(val),
+  nombre:        val => /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9&.,'\- ]{2,80}$/.test(val),
+  direccion:     val => val.length >= 3 && val.length <= 100,
+  telefono:      val => /^\+?\d{7,15}$/.test(val),
+  email:         val => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
+  codigo_postal: val => /^\d{4,10}$/.test(val)
 };
+
+function mostrarError(mensaje) {
+  const errorDiv = document.getElementById("mensaje-error-duplicado");
+  if (errorDiv) {
+    errorDiv.textContent = mensaje;
+    errorDiv.classList.add("visible");
+  }
+}
+
+function limpiarError() {
+  const errorDiv = document.getElementById("mensaje-error-duplicado");
+  if (errorDiv) {
+    errorDiv.textContent = "";
+    errorDiv.classList.remove("visible");
+  }
+}
 
 function setError(id) {
   const input = document.getElementById(id);
-  const err   = document.getElementById('err-' + id);
+  const err = document.getElementById(`err-${id}`);
+  if (!input) return;
+
   input.classList.remove('valid');
   input.classList.add('error');
-  // Re-trigger shake animation
+
+  // Re-dispara la animación de sacudida
   input.style.animation = 'none';
-  input.offsetHeight; // reflow
+  void input.offsetHeight;
   input.style.animation = '';
-  err.classList.add('visible');
+
+  if (err) err.classList.add('visible');
 }
 
 function setValid(id) {
   const input = document.getElementById(id);
-  const err   = document.getElementById('err-' + id);
+  const err = document.getElementById(`err-${id}`);
+  if (!input) return;
+
   input.classList.remove('error');
   input.classList.add('valid');
-  err.classList.remove('visible');
+  if (err) err.classList.remove('visible');
 }
 
 function validarCampo(id) {
-  const val = document.getElementById(id).value.trim();
-  REGLAS[id](val) ? setValid(id) : setError(id);
+  const input = document.getElementById(id);
+  if (!input) return true;
+
+  const regla = REGLAS[id.replace(/^mod-/, '')];
+  const valido = !!regla && regla(input.value.trim());
+
+  valido ? setValid(id) : setError(id);
+  return valido;
 }
 
-// Eventos blur e input por campo
-CAMPOS.forEach(id => {
-  const el = document.getElementById(id);
-  if (!el) return; 
-  el.addEventListener('blur', () => validarCampo(id));
-  el.addEventListener('input', () => {
-    if (el.classList.contains('error')) validarCampo(id);
+// Valida todos los campos visibles. `prefijo` es "" para agregar y "mod-" para modificar.
+function validarFormulario(prefijo = '') {
+  let valido = true;
+  let primerInvalido = null;
+
+  CAMPOS_PROVEEDOR.forEach(campo => {
+    const id = `${prefijo}${campo}`;
+    if (!document.getElementById(id)) return;
+
+    if (!validarCampo(id)) {
+      valido = false;
+      if (!primerInvalido) primerInvalido = document.getElementById(id);
+    }
   });
-});
+
+  if (primerInvalido) primerInvalido.focus();
+  return valido;
+}
+
+function inicializarValidaciones(prefijo = '') {
+  CAMPOS_PROVEEDOR.forEach(campo => {
+    const input = document.getElementById(`${prefijo}${campo}`);
+    if (!input) return;
+
+    input.addEventListener('blur', () => validarCampo(input.id));
+    input.addEventListener('input', () => {
+      limpiarError();
+      if (input.classList.contains('error')) validarCampo(input.id);
+    });
+  });
+}
+
+function obtenerDatosProveedor(prefijo = '') {
+  const valor = (campo) =>
+    (document.getElementById(`${prefijo}${campo}`)?.value || '').trim();
+
+  return {
+    nombre: valor('nombre'),
+    direccion: valor('direccion'),
+    telefono: valor('telefono'),
+    email: valor('email').toLowerCase(),
+    codigo_postal: valor('codigo_postal')
+  };
+}
 
 // ---------- CRUD: Crear / Modificar ----------
 
 async function createProveedor() {
-  // Validar todos los campos antes de enviar
-  const campos = ['nombre', 'direccion', 'telefono', 'email', 'codigo_postal'];
-  campos.forEach(id => validarCampo(id));
+  limpiarError();
 
-  const hayError = campos.some(id => {
-    const el = document.getElementById(id);
-    return el.classList.contains('error') || !el.classList.contains('valid');
-  });
+  if (!validarFormulario()) return;
 
-  if (hayError) return; // Detiene el envío si hay errores
-
-  const nuevoProveedor = {
-    nombre:        document.getElementById("nombre").value.trim(),
-    direccion:     document.getElementById("direccion").value.trim(),
-    telefono:      document.getElementById("telefono").value.trim(),
-    email:         document.getElementById("email").value.trim(),
-    codigo_postal: document.getElementById("codigo_postal").value.trim()
-  };
+  const nuevoProveedor = obtenerDatosProveedor();
 
   try {
     await window.proveedorAPI.addProveedor(nuevoProveedor);
     window.location.href = "proveedor.html";
   } catch (error) {
     console.error("Error al crear proveedor:", error);
-
-    // Mostrar error duplicado u otro error del servidor
-    const banner = document.getElementById("mensaje-error-duplicado");
-    if (banner) {
-      banner.textContent = "Ocurrió un error al guardar el proveedor. Intentá de nuevo.";
-      banner.classList.add("visible");
-    }
+    mostrarError("Ocurrió un error al guardar el proveedor. Intentá de nuevo.");
   }
 }
 
@@ -231,37 +276,37 @@ function initFormSubmit() {
     e.preventDefault();
     createProveedor();
   });
+  inicializarValidaciones();
 }
 
 async function updateProveedor() {
   const params = new URLSearchParams(window.location.search);
   const id = params.get("id");
   if (!id) {
-    console.error("ID de proveedor no proporcionado en la URL");
+    mostrarError("No se encontró el proveedor a modificar.");
     return;
   }
 
-  const proveedorActualizado = {
-    nombre: document.getElementById("mod-nombre")?.value || '',
-    direccion: document.getElementById("mod-direccion")?.value || '',
-    telefono: document.getElementById("mod-telefono")?.value || '',
-    email: document.getElementById("mod-email")?.value || '',
-    codigo_postal: document.getElementById("mod-codigo_postal")?.value || null
-  };
+  limpiarError();
+
+  if (!validarFormulario('mod-')) return;
+
+  const proveedorActualizado = obtenerDatosProveedor('mod-');
 
   try {
     await window.proveedorAPI.updateProveedor(id, proveedorActualizado);
-    window.history.back();
+    window.location.href = "proveedor.html";
   } catch (error) {
     console.error("Error al actualizar proveedor:", error);
+    mostrarError("No se pudo actualizar el proveedor. Intentá de nuevo.");
   }
 }
 
 function initFormSubmitModificar() {
-  const btnGuardar = document.getElementById("btn-guardar");
+  const form = document.getElementById("form-modificar-proveedor");
   const btnEliminar = document.getElementById("btn-eliminar");
 
-  btnGuardar?.addEventListener("click", async (e) => {
+  form?.addEventListener("submit", async (e) => {
     e.preventDefault();
     await updateProveedor();
   });
@@ -341,6 +386,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     } else {
       console.error("No se encontró el proveedor - ID inválido");
     }
+    inicializarValidaciones('mod-');
     initFormSubmitModificar();
   }
 
