@@ -380,14 +380,6 @@ h3 {
   .sidebar span {
     display: none;
   }
-
-  .btn-volver-texto {
-    display: none;
-  }
-
-  .btn-volver {
-    padding: 0;
-  }
 }
 
 @media (max-width: 420px) {
