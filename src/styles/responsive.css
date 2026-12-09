@@ -1,0 +1,372 @@
+/* ============================================================
+   ESTILOS RESPONSIVE COMPARTIDOS
+   Se carga después del CSS de cada página: ajusta tamaños
+   fluidos y layout sin tocar colores ni lógica.
+   ============================================================ */
+
+:root {
+  --font-base: clamp(14px, 0.85rem + 0.25vw, 16px);
+  --font-sm: clamp(13px, 0.8rem + 0.15vw, 14px);
+  --font-xs: clamp(11px, 0.7rem + 0.1vw, 13px);
+  --font-h1: clamp(20px, 1.1rem + 0.9vw, 26px);
+  --font-h2: clamp(18px, 1rem + 0.6vw, 22px);
+  --font-card: clamp(16px, 1rem + 0.35vw, 18px);
+  --page-padding: clamp(12px, 2vw, 20px);
+  --card-padding: clamp(14px, 3vw, 30px);
+  --btn-height: 44px;
+}
+
+/* ---------- Base ---------- */
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+input,
+select,
+textarea,
+button {
+  box-sizing: border-box;
+}
+
+body {
+  font-size: var(--font-base);
+}
+
+/* El index ya administra su propio layout (sidebar fijo). */
+body:not(:has(.sidebar)):not(.body-eliminar) {
+  padding: var(--page-padding);
+}
+
+/* ---------- Títulos ---------- */
+
+.clientes-header h1,
+.modulo-header h1,
+.proyectos-header h1,
+.usuarios-header h1 {
+  font-size: var(--font-h1);
+}
+
+.login-header h1 {
+  font-size: clamp(28px, 2rem + 1.4vw, 40px);
+}
+
+h2 {
+  font-size: var(--font-h2);
+}
+
+h3 {
+  font-size: var(--font-card);
+}
+
+/* ---------- Textos secundarios ---------- */
+
+.contador,
+.cliente-meta,
+.proyecto-meta,
+.factura-meta,
+.resumen-label,
+.card-label,
+.filtros input,
+.filtros select,
+.tabla-auditoria,
+.detalle-tabla,
+.error-msg,
+#mensaje-error-duplicado {
+  font-size: var(--font-sm);
+}
+
+.role,
+.greeting .role,
+.badge,
+.fecha,
+.factura-fecha {
+  font-size: var(--font-xs);
+}
+
+/* ---------- Nombres de tarjetas ---------- */
+
+.cliente-nombre,
+.producto-nombre,
+.proyecto-nombre,
+.usuario-nombre,
+.factura-titulo,
+.item-titulo {
+  font-size: var(--font-card);
+}
+
+/* ---------- Contenedores ---------- */
+
+.clientes-container,
+.modulo-container,
+.proyectos-container,
+.usuarios-container,
+.login-container {
+  padding: var(--card-padding);
+}
+
+/* ---------- Botones ---------- */
+
+.btn-agregar,
+.btn-cancelar,
+.btn-guardar,
+.btn-eliminar,
+.btn-editar,
+.btn-ver,
+.btn-ingresar,
+.btn-detalle,
+.btn-eliminar-factura,
+.btn-productos {
+  min-height: var(--btn-height);
+  font-size: var(--font-base);
+  padding: clamp(9px, 0.55rem + 0.3vw, 14px) clamp(16px, 0.8rem + 0.8vw, 24px);
+  border-radius: 8px;
+  line-height: 1.2;
+}
+
+.btn-volver {
+  min-width: var(--btn-height);
+  min-height: var(--btn-height);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-edit,
+.btn-editar {
+  min-width: var(--btn-height);
+  min-height: var(--btn-height);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.btn-cerrar-modal {
+  min-width: var(--btn-height);
+  min-height: var(--btn-height);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-agregar:focus-visible,
+.btn-cancelar:focus-visible,
+.btn-guardar:focus-visible,
+.btn-eliminar:focus-visible,
+.btn-editar:focus-visible,
+.btn-edit:focus-visible,
+.btn-ver:focus-visible,
+.btn-ingresar:focus-visible,
+.btn-detalle:focus-visible,
+.btn-eliminar-factura:focus-visible,
+.btn-volver:focus-visible,
+.btn-cerrar-modal:focus-visible,
+.btn-productos:focus-visible {
+  outline: 3px solid rgba(123, 31, 162, 0.45);
+  outline-offset: 2px;
+}
+
+/* ---------- Formularios ---------- */
+
+.form-cliente,
+.form-proyecto,
+.form-empleado,
+.form-usuario {
+  width: 100%;
+}
+
+.form-cliente input,
+.form-cliente select,
+.form-cliente textarea,
+.form-proyecto input,
+.form-proyecto select,
+.form-proyecto textarea,
+.form-empleado input,
+.form-empleado select,
+.form-empleado textarea,
+.form-usuario input,
+.form-usuario select,
+.form-usuario textarea,
+.login-container form input {
+  min-height: var(--btn-height);
+  font-size: var(--font-base);
+  max-width: 100%;
+}
+
+.form-botones,
+.eliminar-botones,
+.form-inline {
+  flex-wrap: wrap;
+}
+
+/* ---------- Listas y tarjetas ---------- */
+
+.clientes-fila,
+.proyectos-fila,
+.usuarios-fila {
+  flex-wrap: wrap;
+}
+
+.cliente-item,
+.proyecto-item,
+.usuario-item {
+  flex: 1 1 clamp(260px, 30vw, 420px);
+  min-width: 0;
+}
+
+.empleado-card,
+.simulacion-card,
+.factura-item,
+.item-lista {
+  flex-wrap: wrap;
+}
+
+.factura-derecha,
+.simulacion-acciones,
+.empleado-acciones,
+.cliente-actions,
+.usuario-acciones {
+  flex-shrink: 0;
+}
+
+.checkboxes-lista {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+/* ---------- Tablas ---------- */
+
+.tabla-wrap,
+.tabla-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+/* ---------- Modales ---------- */
+
+.modal-overlay {
+  padding: clamp(12px, 3vw, 20px);
+}
+
+.modal-contenido {
+  width: min(760px, 100%);
+  padding: clamp(16px, 4vw, 24px);
+}
+
+.modal-header {
+  flex-wrap: wrap;
+}
+
+.eliminar-modal {
+  padding: clamp(22px, 5vw, 40px) clamp(20px, 6vw, 60px);
+  width: min(400px, 100%);
+}
+
+/* ---------- Index: sidebar, header y tarjetas ---------- */
+
+@media (max-width: 900px) {
+  .sidebar {
+    position: static;
+    width: 100%;
+    height: auto;
+    border-right: none;
+    border-bottom: 1px solid #ddd;
+    padding: 8px 0;
+  }
+
+  .sidebar ul {
+    display: flex;
+    gap: 4px;
+    padding: 0 8px;
+    overflow-x: auto;
+  }
+
+  .sidebar li {
+    margin: 0;
+    flex: 0 0 auto;
+  }
+
+  .sidebar a {
+    padding: 10px 12px;
+    white-space: nowrap;
+    border-radius: 8px;
+  }
+
+  #nav-divider {
+    display: none !important;
+  }
+
+  .main {
+    margin-left: 0;
+    padding: var(--page-padding);
+  }
+
+  .header {
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .cards {
+    flex-wrap: wrap;
+  }
+
+  .card {
+    flex: 1 1 180px;
+  }
+}
+
+/* ---------- Pantallas angostas ---------- */
+
+@media (max-width: 600px) {
+  .clientes-header,
+  .modulo-header,
+  .proyectos-header,
+  .usuarios-header {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .form-botones > button,
+  .eliminar-botones > button {
+    flex: 1 1 100%;
+  }
+
+  .factura-acciones {
+    flex-wrap: wrap;
+  }
+
+  .tabla-auditoria {
+    min-width: 700px;
+  }
+
+  .detalle-tabla {
+    min-width: 520px;
+  }
+}
+
+@media (max-width: 520px) {
+  .sidebar span {
+    display: none;
+  }
+}
+
+@media (max-width: 420px) {
+  body:not(:has(.sidebar)):not(.body-eliminar) {
+    padding: 10px;
+  }
+
+  .clientes-container,
+  .modulo-container,
+  .proyectos-container,
+  .usuarios-container,
+  .login-container {
+    padding: 14px;
+    border-radius: 12px;
+  }
+
+  .login-header {
+    margin-top: 40px;
+  }
+}
