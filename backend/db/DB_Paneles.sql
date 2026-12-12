@@ -71,6 +71,10 @@
 			FOREIGN KEY (id_proveedor) REFERENCES Proveedor(id_proveedor) ON DELETE SET NULL
 		);
 
+		-- Producto único por nombre + tipo + proveedor (sin proveedor no cuenta como duplicado)
+		CREATE UNIQUE INDEX ux_producto_nombre_tipo_proveedor
+			ON Producto (LOWER(TRIM(nombre)), id_tipo, id_proveedor);
+
 		CREATE TABLE TipoProducto (
 			id_tipo INTEGER PRIMARY KEY AUTOINCREMENT,
 			nombre  TEXT NOT NULL UNIQUE

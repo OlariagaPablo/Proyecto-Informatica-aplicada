@@ -13,21 +13,42 @@
     </header>
 
     <main>
-      <form id="form-agregar-producto" class="form-cliente">
+      <form id="form-agregar-producto" class="form-cliente" novalidate>
         <div id="mensaje-error-duplicado" style="color: red; display: none; margin-bottom: 15px;">
         </div>
         <h2>Producto &gt; Añadir</h2>
-        <input type="text" id="nombre-producto" placeholder="Nombre" required>
-        <select id="tipo-producto" class="select-tipo" required>
+        <div class="campo">
+          <input type="text" id="nombre-producto" placeholder="Nombre">
+          <span class="error-msg" id="err-nombre-producto">Ingresá un nombre válido (mínimo 2 caracteres).</span>
+        </div>
+        <div class="campo">
+          <select id="tipo-producto" class="select-tipo">
           <option value="">Seleccione un Tipo</option>
         </select>
-        <input type="number" id="potencia-producto" placeholder="Potencia (W)" step="1">
-        <input type="number" id="precio-producto" placeholder="Precio" step="0.01" required>
-        <input type="number" id="stock-producto" placeholder="Stock" required>
-        <select id="proveedor-producto"  class="select-proveedor" required>
+          <span class="error-msg" id="err-tipo-producto">Elegí el tipo de producto.</span>
+        </div>
+        <div class="campo">
+          <input type="number" id="potencia-producto" placeholder="Potencia (W)" step="1">
+          <span class="error-msg" id="err-potencia-producto">La potencia de un panel debe ser un número mayor a 0.</span>
+        </div>
+        <div class="campo">
+          <input type="number" id="precio-producto" placeholder="Precio" step="0.01">
+          <span class="error-msg" id="err-precio-producto">El precio debe ser un número no negativo.</span>
+        </div>
+        <div class="campo">
+          <input type="number" id="stock-producto" placeholder="Stock">
+          <span class="error-msg" id="err-stock-producto">El stock debe ser un número entero no negativo.</span>
+        </div>
+        <div class="campo">
+          <select id="proveedor-producto"  class="select-proveedor">
           <option value="">Seleccione un Proveedor</option>
         </select>
-        <input type="number" id="umbral-minimo" placeholder="Umbral Mínimo">
+          <span class="error-msg" id="err-proveedor-producto">Elegí el proveedor.</span>
+        </div>
+        <div class="campo">
+          <input type="number" id="umbral-minimo" placeholder="Umbral Mínimo">
+          <span class="error-msg" id="err-umbral-minimo">El umbral debe ser un número entero no negativo.</span>
+        </div>
 
         <div class="form-botones">
           <button type="button" class="btn-cancelar" id="btn-cancelar">Cancelar</button>

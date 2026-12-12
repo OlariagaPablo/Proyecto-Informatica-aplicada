@@ -68,7 +68,15 @@ export async function initDatabase(electronApp = app) {
       console.error('Error al conectar a la base:', err.message);
     } else {
       console.log('Conexión exitosa a Paneles.db');
-      db.run('PRAGMA foreign_keys = ON')
+      db.run('PRAGMA foreign_keys = ON');
+      // Producto único por nombre + tipo + proveedor. Los productos sin proveedor
+      // (proveedor eliminado) no cuentan como duplicados entre sí, así borrar
+      // varios proveedores nunca falla. IF NOT EXISTS: sirve para bases nuevas y ya instaladas.
+      db.run(
+        `CREATE UNIQUE INDEX IF NOT EXISTS ux_producto_nombre_tipo_proveedor
+         ON Producto (LOWER(TRIM(nombre)), id_tipo, id_proveedor)`,
+        (e) => { if (e) console.error('No se pudo crear el índice único de Producto:', e.message); }
+      );
     }
   });
 
@@ -478,12 +486,23 @@ export const getProveedorById = (id) => {
   });
 };
 
+const CAMPOS_PROVEEDOR = ['nombre', 'email', 'telefono', 'direccion', 'codigo_postal'];
+const CAMPOS_PRODUCTO = ['nombre', 'precio', 'stock', 'umbral_minimo', 'id_proveedor', 'id_tipo', 'potencia_w'];
+
+// Arma "campo = ?" solo con columnas permitidas: los nombres de columna
+// nunca salen directamente de lo que manda el cliente.
+const armarSet = (data, permitidos) => {
+  const claves = Object.keys(data || {}).filter((k) => permitidos.includes(k));
+  if (claves.length === 0) throw new Error('No hay campos válidos para actualizar');
+  return { fields: claves.map((k) => `${k} = ?`).join(', '), values: claves.map((k) => data[k]) };
+};
+
 export const updateProveedor = (id, data) => {
   return new Promise((resolve, reject) => {
-    const fields = Object.keys(data).map(key => `${key} = ?`).join(', ');
-    const values = Object.values(data);
+    let set;
+    try { set = armarSet(data, CAMPOS_PROVEEDOR); } catch (e) { return reject(e); }
     const database = getDbOrThrow();
-    database.run(`UPDATE Proveedor SET ${fields} WHERE id_proveedor = ?`, [...values, id], function(err) {
+    database.run(`UPDATE Proveedor SET ${set.fields} WHERE id_proveedor = ?`, [...set.values, id], function(err) {
       if (err) {
         reject(err);
       } else {
@@ -533,6 +552,11 @@ export const getInventario = () => {
   });
 };
 
+const errorProducto = (err) =>
+  /UNIQUE constraint failed/i.test(err.message)
+    ? new Error('Ya existe un producto con el mismo nombre, tipo y proveedor.')
+    : err;
+
 export const guardarProducto = (producto) => {
   return new Promise((resolve, reject) => {
     const database = getDbOrThrow();
@@ -547,7 +571,7 @@ export const guardarProducto = (producto) => {
       producto.umbral_minimo || 0,
       function(err) {
         if (err) {
-          reject(err);
+          reject(errorProducto(err));
         } else {
           resolve({ ...producto, id_producto: this.lastID });
         }
@@ -589,12 +613,12 @@ export const getTiposProducto = () => {
 
 export const updateProducto = (id, data) => {
   return new Promise((resolve, reject) => {
-    const fields = Object.keys(data).map(key => `${key} = ?`).join(', ');
-    const values = Object.values(data);
+    let set;
+    try { set = armarSet(data, CAMPOS_PRODUCTO); } catch (e) { return reject(e); }
     const database = getDbOrThrow();
-    database.run(`UPDATE Producto SET ${fields} WHERE id_producto = ?`, [...values, id], function(err) {
+    database.run(`UPDATE Producto SET ${set.fields} WHERE id_producto = ?`, [...set.values, id], function(err) {
       if (err) {
-        reject(err);
+        reject(errorProducto(err));
       } else {
         resolve({ changes: this.changes });
       }
@@ -767,92 +791,95 @@ export const updateProyecto = (id, data) => {
   });
 };
 
-export const eliminarProyecto = (id) => {
-  return new Promise((resolve, reject) => {
+// Elimina el proyecto y devuelve al stock lo que tenía asignado (antes el
+// CASCADE borraba Producto_Proyecto sin devolver nada). Todo en una transacción.
+export const eliminarProyecto = (id) =>
+  enCola(async () => {
     const database = getDbOrThrow();
-    database.run("DELETE FROM Proyecto WHERE id_proyecto = ?", id, function (err) {
-      if (err) reject(err);
-      else resolve({ changes: this.changes });
-    });
+    await dbRun(database, 'BEGIN TRANSACTION');
+    try {
+      await dbRun(
+        database,
+        `UPDATE Producto
+            SET stock = stock + (SELECT PP.cantidad FROM Producto_Proyecto PP
+                                  WHERE PP.id_proyecto = ? AND PP.id_producto = Producto.id_producto)
+          WHERE id_producto IN (SELECT id_producto FROM Producto_Proyecto WHERE id_proyecto = ?)`,
+        [id, id]
+      );
+      const r = await dbRun(database, 'DELETE FROM Proyecto WHERE id_proyecto = ?', [id]);
+      await dbRun(database, 'COMMIT');
+      return { changes: r.changes };
+    } catch (e) {
+      await dbRun(database, 'ROLLBACK').catch(() => {});
+      throw e;
+    }
   });
-};
 
 // ======================================
 // ===  PRODUCTOS ASIGNADOS A PROYECTO  =
 // ======================================
 
-// Asigna un producto a un proyecto con una cantidad y descuenta del stock
-// solo la diferencia respecto a la cantidad previamente asignada (si el
-// producto ya estaba asignado, esto es un upsert). Rechaza si no hay
-// stock suficiente. Todo dentro de una transacción para no dejar el
-// stock desincronizado si algo falla a mitad de camino.
-export const asignarProductoProyecto = (id_proyecto, id_producto, cantidad) => {
-  return new Promise((resolve, reject) => {
-    const database = getDbOrThrow();
-    database.serialize(() => {
-      database.run("BEGIN TRANSACTION");
-
-      database.get(
-        'SELECT cantidad FROM Producto_Proyecto WHERE id_proyecto = ? AND id_producto = ?',
-        [id_proyecto, id_producto],
-        (err, row) => {
-          if (err) {
-            database.run("ROLLBACK");
-            return reject(err);
-          }
-
-          const cantidadPrevia = row ? row.cantidad : 0;
-          const diferencia = cantidad - cantidadPrevia; // lo que hay que descontar del stock
-
-          database.get(
-            'SELECT stock FROM Producto WHERE id_producto = ?',
-            [id_producto],
-            (err, prod) => {
-              if (err) {
-                database.run("ROLLBACK");
-                return reject(err);
-              }
-              if (!prod) {
-                database.run("ROLLBACK");
-                return reject(new Error('Producto inexistente'));
-              }
-              if (diferencia > prod.stock) {
-                database.run("ROLLBACK");
-                return reject(new Error('Stock insuficiente'));
-              }
-
-              database.run(
-                `INSERT INTO Producto_Proyecto (id_proyecto, id_producto, cantidad)
-                 VALUES (?, ?, ?)
-                 ON CONFLICT(id_proyecto, id_producto) DO UPDATE SET cantidad = excluded.cantidad`,
-                [id_proyecto, id_producto, cantidad],
-                function (err) {
-                  if (err) {
-                    database.run("ROLLBACK");
-                    return reject(err);
-                  }
-
-                  database.run(
-                    'UPDATE Producto SET stock = stock - ? WHERE id_producto = ?',
-                    [diferencia, id_producto],
-                    (err) => {
-                      if (err) {
-                        database.run("ROLLBACK");
-                        return reject(err);
-                      }
-                      database.run("COMMIT");
-                      resolve({ changes: this.changes });
-                    }
-                  );
-                }
-              );
-            }
-          );
-        }
-      );
+// Helpers para trabajar con promesas sobre la conexión compartida.
+const dbRun = (database, sql, params = []) =>
+  new Promise((resolve, reject) => {
+    database.run(sql, params, function (err) {
+      if (err) reject(err); else resolve({ changes: this.changes, lastID: this.lastID });
     });
   });
+const dbGet = (database, sql, params = []) =>
+  new Promise((resolve, reject) => {
+    database.get(sql, params, (err, row) => (err ? reject(err) : resolve(row)));
+  });
+
+// Cola: las operaciones de stock se ejecutan de a una, así dos transacciones
+// nunca se pisan sobre la misma conexión.
+let colaStock = Promise.resolve();
+const enCola = (tarea) => {
+  const resultado = colaStock.then(tarea, tarea);
+  colaStock = resultado.catch(() => {});
+  return resultado;
 };
+
+// Asigna un producto a un proyecto con una cantidad y descuenta del stock
+// solo la diferencia respecto a la cantidad previamente asignada (upsert).
+// Rechaza si no hay stock suficiente. El resultado solo se informa cuando
+// el COMMIT terminó bien.
+export const asignarProductoProyecto = (id_proyecto, id_producto, cantidad) =>
+  enCola(async () => {
+    const database = getDbOrThrow();
+    const cant = Number(cantidad);
+    if (!Number.isInteger(cant) || cant <= 0) {
+      throw new Error('La cantidad debe ser un número entero mayor a 0');
+    }
+
+    await dbRun(database, 'BEGIN TRANSACTION');
+    try {
+      const fila = await dbGet(
+        database,
+        'SELECT cantidad FROM Producto_Proyecto WHERE id_proyecto = ? AND id_producto = ?',
+        [id_proyecto, id_producto]
+      );
+      const diferencia = cant - (fila ? fila.cantidad : 0); // lo que hay que descontar
+
+      const prod = await dbGet(database, 'SELECT stock FROM Producto WHERE id_producto = ?', [id_producto]);
+      if (!prod) throw new Error('Producto inexistente');
+      if (diferencia > prod.stock) throw new Error('Stock insuficiente');
+
+      await dbRun(
+        database,
+        `INSERT INTO Producto_Proyecto (id_proyecto, id_producto, cantidad)
+         VALUES (?, ?, ?)
+         ON CONFLICT(id_proyecto, id_producto) DO UPDATE SET cantidad = excluded.cantidad`,
+        [id_proyecto, id_producto, cant]
+      );
+      await dbRun(database, 'UPDATE Producto SET stock = stock - ? WHERE id_producto = ?', [diferencia, id_producto]);
+      await dbRun(database, 'COMMIT');
+      return { changes: 1 };
+    } catch (e) {
+      await dbRun(database, 'ROLLBACK').catch(() => {});
+      throw e;
+    }
+  });
 
 export const getProductosDeProyecto = (id_proyecto) => {
   return new Promise((resolve, reject) => {
@@ -882,53 +909,29 @@ export const getProductosDeProyecto = (id_proyecto) => {
 
 // Quita un producto de un proyecto y devuelve al stock la cantidad que
 // tenía asignada.
-export const quitarProductoProyecto = (id_proyecto, id_producto) => {
-  return new Promise((resolve, reject) => {
+export const quitarProductoProyecto = (id_proyecto, id_producto) =>
+  enCola(async () => {
     const database = getDbOrThrow();
-    database.serialize(() => {
-      database.run("BEGIN TRANSACTION");
-
-      database.get(
+    await dbRun(database, 'BEGIN TRANSACTION');
+    try {
+      const fila = await dbGet(
+        database,
         'SELECT cantidad FROM Producto_Proyecto WHERE id_proyecto = ? AND id_producto = ?',
-        [id_proyecto, id_producto],
-        (err, row) => {
-          if (err) {
-            database.run("ROLLBACK");
-            return reject(err);
-          }
-          if (!row) {
-            database.run("ROLLBACK");
-            return resolve({ changes: 0 }); // no había nada asignado
-          }
-
-          database.run(
-            'DELETE FROM Producto_Proyecto WHERE id_proyecto = ? AND id_producto = ?',
-            [id_proyecto, id_producto],
-            function (err) {
-              if (err) {
-                database.run("ROLLBACK");
-                return reject(err);
-              }
-
-              database.run(
-                'UPDATE Producto SET stock = stock + ? WHERE id_producto = ?',
-                [row.cantidad, id_producto],
-                (err) => {
-                  if (err) {
-                    database.run("ROLLBACK");
-                    return reject(err);
-                  }
-                  database.run("COMMIT");
-                  resolve({ changes: this.changes });
-                }
-              );
-            }
-          );
-        }
+        [id_proyecto, id_producto]
       );
-    });
+      if (!fila) {
+        await dbRun(database, 'ROLLBACK');
+        return { changes: 0 }; // no había nada asignado
+      }
+      await dbRun(database, 'DELETE FROM Producto_Proyecto WHERE id_proyecto = ? AND id_producto = ?', [id_proyecto, id_producto]);
+      await dbRun(database, 'UPDATE Producto SET stock = stock + ? WHERE id_producto = ?', [fila.cantidad, id_producto]);
+      await dbRun(database, 'COMMIT');
+      return { changes: 1 };
+    } catch (e) {
+      await dbRun(database, 'ROLLBACK').catch(() => {});
+      throw e;
+    }
   });
-};
 
 // Agrega la cantidad total de paneles y la potencia PONDERADA (por si el
 // proyecto mezcla paneles de distinta potencia) de un proyecto, leyendo
