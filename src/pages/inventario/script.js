@@ -40,14 +40,13 @@ async function getProductoById(id) {
   }
 }
 
-function obtenerIdProducto() {
-  const btn = document.querySelectorAll(".btn-editar");
-  btn.forEach(boton => {
-    boton.addEventListener("click", (e) => {
-      const id = e.currentTarget.value;
-      window.location.href = `modificarProducto.html?id=${id}`;
-    });
-  });
+async function getProductosEliminados() {
+  try {
+    return await window.inventarioAPI.getProductosEliminados();
+  } catch (error) {
+    console.error("Error al obtener productos eliminados:", error);
+    return [];
+  }
 }
 
 async function obtenerProductoPorId() {
@@ -61,12 +60,6 @@ async function obtenerProductoPorId() {
     console.error("Error al obtener producto por ID:", error);
     return null;
   }
-}
-
-// Actualiza el contador de productos
-function actualizarProductosCount(cantidad) {
-  const contador = document.getElementById("productos-count");
-  if (contador) contador.textContent = cantidad;
 }
 
 // Función reescrita usando async/await
@@ -185,19 +178,6 @@ function inicializarValidacionesProducto(ids, exigirProveedor) {
   document.getElementById(ids.tipo)?.addEventListener('change', () => limpiarEstadoCampo(ids.potencia));
 }
 
-// El empleado solo consulta: se ocultan las acciones de alta y edición.
-async function ocultarAccionesSiEmpleado() {
-  try {
-    const usuario = await window.authAPI.getCurrentUser();
-    if (usuario && usuario.rol !== 'administrador') {
-      document.getElementById('btn-add-producto')?.style.setProperty('display', 'none');
-      document.querySelectorAll('.btn-editar').forEach((b) => { b.style.display = 'none'; });
-    }
-  } catch (error) {
-    console.error('No se pudo obtener el usuario actual:', error);
-  }
-}
-
 function mostrarError(mensaje) {
     const errorDiv = document.getElementById("mensaje-error-duplicado");
     if (errorDiv) {
@@ -220,60 +200,428 @@ function limpiarError() {
     }
 }
 
-// Carga productos en inventario.html
-async function cargarProductos() {
-  const contenedor = document.getElementById("contenedor");
-  if (!contenedor) return;
+// ---------- INVENTARIO: Listado ----------
 
-  const productos = await getProductos();
-  actualizarProductosCount(productos.length);
+const contenedorProductos = document.getElementById("contenedor");
+const esListadoInventario = !!contenedorProductos && !!document.getElementById("productos-activos");
+const inputBusquedaProductos = document.getElementById("buscar-producto");
+const btnLimpiarProductos = document.getElementById("limpiar-busqueda");
+const toggleEliminadosProductos = document.getElementById("mostrar-eliminados");
+const toggleStockBajoProductos = document.getElementById("solo-stock-bajo");
+const countActivos = document.getElementById("productos-activos");
+const countEliminados = document.getElementById("productos-eliminados");
+const countStockBajo = document.getElementById("productos-stock-bajo");
+const etiquetaActivos = document.getElementById("etiqueta-activos");
+const etiquetaEliminados = document.getElementById("etiqueta-eliminados");
+const etiquetaStockBajo = document.getElementById("etiqueta-stock-bajo");
+const contadorProductos = document.getElementById("contador-listado");
+const errorProductos = document.getElementById("error-msg");
+const btnNuevoProducto = document.getElementById("btn-add-producto");
 
-  contenedor.innerHTML = ""; // Limpiar antes de agregar
+const ICONO_LAPIZ_PRODUCTO = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M12 20h9"></path>
+  <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+</svg>`;
 
-  if (productos.length === 0) {
-    contenedor.innerHTML = '<p class="mensaje-vacio">No hay productos en el inventario.</p>';
-    await ocultarAccionesSiEmpleado();
-    return;
+const ICONO_ELIMINAR_PRODUCTO = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M3 6h18"></path>
+  <path d="M8 6V4h8v2"></path>
+  <path d="m19 6-1 14H6L5 6"></path>
+  <path d="M10 11v5"></path>
+  <path d="M14 11v5"></path>
+</svg>`;
+
+const ICONO_RESTAURAR_PRODUCTO = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M3 3v5h5"></path>
+  <path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"></path>
+</svg>`;
+
+const ICONO_CAJA = `<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="m7.5 4.27 9 5.15"></path>
+  <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path>
+  <path d="m3.3 7 8.7 5 8.7-5"></path>
+  <path d="M12 22V12"></path>
+</svg>`;
+
+// El empleado solo consulta: no ve el alta ni la columna de acciones.
+let rolConsultado = false;
+let soloLectura = false;
+
+async function detectarSoloLectura() {
+  if (rolConsultado) return soloLectura;
+  rolConsultado = true;
+
+  try {
+    const usuario = await window.authAPI?.getCurrentUser?.();
+    soloLectura = !!usuario && usuario.rol !== "administrador";
+  } catch (error) {
+    console.error("No se pudo obtener el usuario actual:", error);
+    soloLectura = false;
   }
 
-  let fila;
+  document.body.classList.toggle("body-solo-lectura", soloLectura);
+  if (soloLectura && btnNuevoProducto) btnNuevoProducto.style.display = "none";
+  return soloLectura;
+}
 
-  productos.forEach((producto, index) => {
-    if (index % 2 === 0) {
-      fila = document.createElement("div");
-      fila.className = "clientes-fila";
-      contenedor.appendChild(fila);
+// Normaliza para buscar sin distinguir mayúsculas ni acentos
+function normalizarTextoProducto(valor) {
+  return String(valor ?? "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+function escaparHtmlProducto(valor) {
+  return String(valor ?? "").replace(/[&<>"']/g, (caracter) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[caracter]));
+}
+
+function formatearPrecioProducto(valor) {
+  if (valor === null || valor === undefined || valor === "") return "—";
+  const numero = Number(valor);
+  if (!Number.isFinite(numero)) return "—";
+  return new Intl.NumberFormat("es-AR", {
+    style: "currency",
+    currency: "ARS",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2
+  }).format(numero);
+}
+
+// RF10: umbral_minimo = 0 significa "sin umbral configurado", así que no se
+// marca como stock bajo para no generar falsos positivos.
+function esStockBajo(producto) {
+  const umbral = Number(producto?.umbral_minimo);
+  return umbral > 0 && Number(producto?.stock) <= umbral;
+}
+
+function descripcionPanelProducto(producto) {
+  if (normalizarTextoProducto(producto?.tipo) !== "panel") return "";
+  const potencia = Number(producto?.potencia_w);
+  if (!Number.isFinite(potencia) || potencia <= 0) return "Panel";
+  return `Panel · ${potencia.toLocaleString("es-AR")} W`;
+}
+
+function coincideBusquedaProducto(producto, termino) {
+  if (!termino) return true;
+  return [
+    producto?.nombre,
+    producto?.tipo,
+    producto?.proveedor_nombre,
+    producto?.potencia_w,
+    producto?.precio,
+    formatearPrecioProducto(producto?.precio),
+    producto?.stock
+  ].some((campo) => normalizarTextoProducto(campo).includes(termino));
+}
+
+function mostrarErrorProductos(mensaje) {
+  if (!errorProductos) return;
+  if (!mensaje) {
+    errorProductos.textContent = "";
+    errorProductos.style.display = "none";
+    return;
+  }
+  errorProductos.textContent = mensaje;
+  errorProductos.style.display = "flex";
+}
+
+function actualizarBotonLimpiarProductos() {
+  if (btnLimpiarProductos) btnLimpiarProductos.hidden = !(inputBusquedaProductos?.value || "").trim();
+}
+
+function limpiarBusquedaProductos() {
+  if (!inputBusquedaProductos) return;
+  inputBusquedaProductos.value = "";
+  inputBusquedaProductos.focus();
+  actualizarBotonLimpiarProductos();
+  cargarProductos();
+}
+
+function limpiarFiltrosProductos() {
+  if (inputBusquedaProductos) inputBusquedaProductos.value = "";
+  if (toggleStockBajoProductos) toggleStockBajoProductos.checked = false;
+  if (toggleEliminadosProductos) toggleEliminadosProductos.checked = false;
+  actualizarBotonLimpiarProductos();
+  cargarProductos();
+}
+
+function actualizarResumenProductos({ activos, eliminados, stockBajo, visibles, total }) {
+  if (countActivos) countActivos.textContent = activos;
+  if (countEliminados) countEliminados.textContent = eliminados;
+  if (countStockBajo) countStockBajo.textContent = stockBajo;
+  if (etiquetaActivos) etiquetaActivos.textContent = activos === 1 ? "activo" : "activos";
+  if (etiquetaEliminados) etiquetaEliminados.textContent = eliminados === 1 ? "eliminado" : "eliminados";
+  if (etiquetaStockBajo) etiquetaStockBajo.textContent = "con stock bajo";
+  if (contadorProductos) {
+    const sustantivo = total === 1 ? "producto" : "productos";
+    contadorProductos.textContent = `Mostrando ${visibles} de ${total} ${sustantivo}`;
+  }
+}
+
+function crearEstadoVacioProductos({ hayProductos, conFiltro, incluirEliminados, hayEliminados, soloLectura }) {
+  const caja = document.createElement("div");
+  caja.className = "estado-vacio";
+  caja.innerHTML = `<div class="estado-vacio-icono">${ICONO_CAJA}</div>`;
+
+  let titulo;
+  let detalle;
+  let accion;
+  let claseBoton = "btn-agregar";
+  let alHacerClic;
+
+  if (!hayProductos) {
+    titulo = "Todavía no hay productos";
+    detalle = "Cargá el primer producto para empezar a controlar el stock.";
+    if (soloLectura) {
+      accion = "Actualizar";
+      claseBoton = "btn-secundario";
+      alHacerClic = () => cargarProductos();
+    } else {
+      accion = "Nuevo producto";
+      alHacerClic = () => {
+        window.location.href = "agregarProducto.html";
+      };
+    }
+  } else if (conFiltro) {
+    titulo = "No se encontraron productos";
+    detalle = "Probá con otro nombre, tipo, proveedor, potencia o precio.";
+    accion = "Limpiar filtros";
+    claseBoton = "btn-secundario";
+    alHacerClic = limpiarFiltrosProductos;
+  } else if (!incluirEliminados && hayEliminados) {
+    titulo = "No hay productos activos";
+    detalle = "Todos los productos están eliminados. Podés verlos activando «Mostrar eliminados».";
+    accion = "Mostrar eliminados";
+    alHacerClic = () => {
+      if (toggleEliminadosProductos) toggleEliminadosProductos.checked = true;
+      cargarProductos();
+    };
+  } else {
+    titulo = "No hay productos para mostrar";
+    detalle = "Probá actualizando el listado.";
+    accion = "Actualizar";
+    claseBoton = "btn-secundario";
+    alHacerClic = () => cargarProductos();
+  }
+
+  const encabezado = document.createElement("h2");
+  encabezado.textContent = titulo;
+
+  const texto = document.createElement("p");
+  texto.textContent = detalle;
+
+  const boton = document.createElement("button");
+  boton.type = "button";
+  boton.className = claseBoton;
+  boton.textContent = accion;
+  boton.addEventListener("click", alHacerClic);
+
+  caja.append(encabezado, texto, boton);
+  return caja;
+}
+
+function crearFilaProducto(producto, eliminado, soloLecturaActual) {
+  const stockBajo = !eliminado && esStockBajo(producto);
+  const minimo = Number(producto?.umbral_minimo);
+  const meta = descripcionPanelProducto(producto);
+
+  const etiquetaEliminado = eliminado
+    ? '<span class="etiqueta-eliminado">Eliminado</span>'
+    : "";
+
+  const badgeStock = stockBajo
+    ? '<span class="badge-stock-bajo" title="Stock por debajo del mínimo">Stock bajo</span>'
+    : "";
+
+  const acciones = eliminado
+    ? `<button type="button" class="btn-restaurar" value="${producto.id_producto}" title="Restaurar producto">
+        ${ICONO_RESTAURAR_PRODUCTO}
+        <span>Restaurar</span>
+      </button>`
+    : `<button type="button" class="btn-editar" value="${producto.id_producto}" title="Editar producto">
+        ${ICONO_LAPIZ_PRODUCTO}
+        <span>Editar</span>
+      </button>
+      <button type="button" class="btn-eliminar-producto" value="${producto.id_producto}" title="Eliminar producto">
+        ${ICONO_ELIMINAR_PRODUCTO}
+        <span>Eliminar</span>
+      </button>`;
+
+  const fila = document.createElement("tr");
+  fila.className = "fila-producto"
+    + (eliminado ? " fila-eliminada" : "")
+    + (stockBajo ? " fila-stock-bajo" : "");
+  fila.id = `producto-${producto.id_producto}`;
+
+  fila.innerHTML = `
+    <td class="celda-producto" data-label="Producto">
+      <span class="producto-linea">
+        <span class="producto-nombre">${escaparHtmlProducto(producto.nombre || "Sin nombre")}</span>
+        ${etiquetaEliminado}
+      </span>
+      ${meta ? `<span class="producto-meta">${escaparHtmlProducto(meta)}</span>` : ""}
+    </td>
+    <td class="celda-tipo" data-label="Tipo">${escaparHtmlProducto(producto.tipo || "Sin tipo")}</td>
+    <td class="celda-proveedor" data-label="Proveedor">${escaparHtmlProducto(producto.proveedor_nombre || "Sin proveedor")}</td>
+    <td class="celda-stock" data-label="Stock">
+      <span class="stock-contenido">
+        <span class="stock-cantidad">${escaparHtmlProducto(Number(producto.stock) || 0)}</span>
+        ${minimo > 0 ? `<span class="stock-minimo">mínimo ${escaparHtmlProducto(minimo)}</span>` : ""}
+        ${badgeStock}
+      </span>
+    </td>
+    <td class="celda-precio" data-label="Precio">${escaparHtmlProducto(formatearPrecioProducto(producto.precio))}</td>
+    ${soloLecturaActual ? "" : `<td class="celda-acciones">${acciones}</td>`}
+  `;
+
+  return fila;
+}
+
+function crearTablaProductos(registros, soloLecturaActual) {
+  const tabla = document.createElement("table");
+  tabla.className = "tabla-productos";
+  tabla.innerHTML = `
+    <caption class="sr-only">Listado de productos</caption>
+    <thead>
+      <tr>
+        <th scope="col">Producto</th>
+        <th scope="col" class="celda-tipo">Tipo</th>
+        <th scope="col" class="celda-proveedor">Proveedor</th>
+        <th scope="col" class="celda-stock">Stock</th>
+        <th scope="col" class="celda-precio">Precio</th>
+        ${soloLecturaActual ? "" : '<th scope="col" class="celda-acciones">Acciones</th>'}
+      </tr>
+    </thead>
+  `;
+
+  const cuerpo = document.createElement("tbody");
+  registros.forEach(({ producto, eliminado }) =>
+    cuerpo.appendChild(crearFilaProducto(producto, eliminado, soloLecturaActual))
+  );
+  tabla.appendChild(cuerpo);
+
+  return tabla;
+}
+
+async function restaurarProducto(id, boton) {
+  const confirmado = window.confirm(
+    "¿Restaurar este producto? Volverá al listado de activos con su stock y sus asignaciones."
+  );
+  if (!confirmado) return;
+
+  try {
+    if (boton) boton.disabled = true;
+    mostrarErrorProductos("");
+    await window.inventarioAPI.reactivarProducto(id);
+    await cargarProductos();
+  } catch (error) {
+    console.error("Error al restaurar producto:", error);
+    const msg = mensajeDeError(error);
+    mostrarErrorProductos(
+      /Ya existe/.test(msg) ? msg : "No se pudo restaurar el producto. Intentá de nuevo."
+    );
+    if (boton) boton.disabled = false;
+  }
+}
+
+function conectarAccionesProductos() {
+  contenedorProductos.querySelectorAll(".btn-editar").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      window.location.href = `modificarProducto.html?id=${btn.value}`;
+    });
+  });
+
+  contenedorProductos.querySelectorAll(".btn-eliminar-producto").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      window.location.href = `eliminarProducto.html?id=${btn.value}`;
+    });
+  });
+
+  contenedorProductos.querySelectorAll(".btn-restaurar").forEach((btn) => {
+    btn.addEventListener("click", () => restaurarProducto(btn.value, btn));
+  });
+}
+
+// Carga el listado de inventario.html
+async function cargarProductos() {
+  if (!esListadoInventario) return;
+
+  try {
+    mostrarErrorProductos("");
+    const soloLecturaActual = await detectarSoloLectura();
+    const incluirEliminados = !!toggleEliminadosProductos?.checked;
+    const soloStockBajo = !!toggleStockBajoProductos?.checked;
+
+    const [activos, eliminados] = await Promise.all([
+      getProductos(),
+      getProductosEliminados()
+    ]);
+
+    const registros = activos
+      .filter((producto) => !soloStockBajo || esStockBajo(producto))
+      .map((producto) => ({ producto, eliminado: false }));
+
+    if (incluirEliminados) {
+      eliminados.forEach((producto) => registros.push({ producto, eliminado: true }));
     }
 
-    // RF10: alerta visual de stock bajo. umbral_minimo = 0 significa
-    // "sin umbral configurado" -> no se muestra alerta para no dar falsos positivos.
-    const stockBajo = producto.umbral_minimo > 0 && producto.stock <= producto.umbral_minimo;
+    const termino = normalizarTextoProducto((inputBusquedaProductos?.value || "").trim());
+    const visibles = termino
+      ? registros.filter(({ producto }) => coincideBusquedaProducto(producto, termino))
+      : registros;
+    const stockBajo = activos.filter(esStockBajo).length;
+    const conFiltro = !!termino || soloStockBajo;
 
-    const card = document.createElement("div");
-    card.className = "cliente-item" + (stockBajo ? " stock-bajo" : "");
-    card.id = producto.id_producto;
+    actualizarResumenProductos({
+      activos: activos.length,
+      eliminados: eliminados.length,
+      stockBajo,
+      visibles: visibles.length,
+      total: activos.length + eliminados.length
+    });
+    actualizarBotonLimpiarProductos();
 
-    card.innerHTML = `
-      <div class="cliente-info">
-        <h2 class="cliente-nombre">
-          ${producto.nombre || ""}
-          ${stockBajo ? '<span class="badge-stock-bajo" title="Stock por debajo del mínimo">⚠ Stock bajo</span>' : ''}
-        </h2>
-        <p class="cliente-email">Tipo: ${producto.tipo || ""}</p>
-        <p class="cliente-telefono">Stock: ${producto.stock || 0}${producto.umbral_minimo ? ` (mínimo: ${producto.umbral_minimo})` : ''}</p>
-        <p class="cliente-direccion">Precio: $${producto.precio || 0}</p>
-        <p class="cliente-proveedor">Proveedor: ${producto.proveedor_nombre || ""}</p>
-      </div>
-      <button class="btn-editar" id="btn-editar" value="${producto.id_producto}">
-        <img src="../../public/icons/content-modified.svg" alt="Editar">
-      </button>
-    `;
+    contenedorProductos.innerHTML = "";
 
-    fila.appendChild(card);
-  });
-  obtenerIdProducto();
-  await ocultarAccionesSiEmpleado();
+    if (visibles.length === 0) {
+      contenedorProductos.appendChild(crearEstadoVacioProductos({
+        hayProductos: activos.length + eliminados.length > 0,
+        conFiltro,
+        incluirEliminados,
+        hayEliminados: eliminados.length > 0,
+        soloLectura: soloLecturaActual
+      }));
+      return;
+    }
+
+    contenedorProductos.appendChild(crearTablaProductos(visibles, soloLecturaActual));
+    conectarAccionesProductos();
+  } catch (error) {
+    mostrarErrorProductos("No se pudieron cargar los productos.");
+    console.error("Error al cargar productos:", error);
+  }
 }
+
+if (esListadoInventario) {
+  const alCambiarBusqueda = () => {
+    actualizarBotonLimpiarProductos();
+    cargarProductos();
+  };
+
+  inputBusquedaProductos?.addEventListener("input", alCambiarBusqueda);
+  inputBusquedaProductos?.addEventListener("search", alCambiarBusqueda);
+  btnLimpiarProductos?.addEventListener("click", limpiarBusquedaProductos);
+  toggleEliminadosProductos?.addEventListener("change", () => cargarProductos());
+  toggleStockBajoProductos?.addEventListener("change", () => cargarProductos());
+}
+
 
 // Crear producto desde agregarProducto.html
 async function createProducto() {
