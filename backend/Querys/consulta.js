@@ -666,10 +666,18 @@ export const setClienteActivo = (id, activo) => {
 // ===  FUNCIONES DE PROVEEDORES  ========
 // ======================================
 
+// Conteo de productos por proveedor: incluye los dados de baja lógica porque
+// son justamente los que necesitan conservar la trazabilidad del proveedor.
+const SELECT_PROVEEDOR_CON_PRODUCTOS = `
+  SELECT
+    Pr.*,
+    (SELECT COUNT(*) FROM Producto P WHERE P.id_proveedor = Pr.id_proveedor) AS productos_count
+  FROM Proveedor Pr`;
+
 export const getProveedores = () => {
   return new Promise((resolve, reject) => {
     const database = getDbOrThrow();
-    database.all("SELECT * FROM Proveedor", (err, rows) => {
+    database.all(SELECT_PROVEEDOR_CON_PRODUCTOS, (err, rows) => {
       if (err) {
         reject(err);
       } else {
@@ -696,7 +704,7 @@ export const guardarProveedor = (proveedor) => {
 export const getProveedorById = (id) => {
   return new Promise((resolve, reject) => {
     const database = getDbOrThrow();
-    database.get('SELECT * FROM Proveedor WHERE id_proveedor = ?', [id], (err, row) => {
+    database.get(`${SELECT_PROVEEDOR_CON_PRODUCTOS} WHERE Pr.id_proveedor = ?`, [id], (err, row) => {
       if (err) {
         reject(err);
       } else {
@@ -732,17 +740,58 @@ export const updateProveedor = (id, data) => {
   });
 };
 
-export const eliminarProveedor = (id) => {
+// Cuenta los productos que referencian al proveedor, incluidos los eliminados
+// lógicamente: si se borrara el proveedor se perdería quién provee cada producto.
+const contarProductosDeProveedor = (id) => {
   return new Promise((resolve, reject) => {
     const database = getDbOrThrow();
-    database.run('DELETE FROM Proveedor WHERE id_proveedor = ?', id, function(err) {
-      if (err) {
-        reject(err);
-      } else {
-        resolve({ changes: this.changes });
+    database.get(
+      'SELECT COUNT(*) AS total FROM Producto WHERE id_proveedor = ?',
+      [id],
+      (err, row) => {
+        if (err) {
+          reject(err);
+        } else {
+          resolve(row?.total ?? 0);
+        }
       }
-    });
+    );
   });
+};
+
+const mensajeProveedorConProductos = (total) =>
+  `No se puede eliminar el proveedor porque tiene ${total} ${total === 1 ? 'producto asociado' : 'productos asociados'}.`;
+
+export const eliminarProveedor = async (id) => {
+  const database = getDbOrThrow();
+
+  const productos = await contarProductosDeProveedor(id);
+  if (productos > 0) throw new Error(mensajeProveedorConProductos(productos));
+
+  // El DELETE vuelve a chequear que no haya productos para que el control y la
+  // baja sean atómicos si el estado cambia entre la consulta y el borrado.
+  const resultado = await new Promise((resolve, reject) => {
+    database.run(
+      `DELETE FROM Proveedor
+        WHERE id_proveedor = ?
+          AND NOT EXISTS (SELECT 1 FROM Producto WHERE id_proveedor = ?)`,
+      [id, id],
+      function (err) {
+        if (err) {
+          reject(err);
+        } else {
+          resolve({ changes: this.changes });
+        }
+      }
+    );
+  });
+
+  if (resultado.changes === 0) {
+    const restantes = await contarProductosDeProveedor(id);
+    if (restantes > 0) throw new Error(mensajeProveedorConProductos(restantes));
+  }
+
+  return resultado;
 };
 
 // ======================================
