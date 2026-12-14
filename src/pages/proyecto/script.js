@@ -124,82 +124,321 @@ function leerEmpleadosSeleccionados(contenedorId) {
 
 // ---------- PROYECTO: Listado ----------
 
-async function cargarProyectos() {
-  const contenedor = document.getElementById("contenedor");
-  if (!contenedor) return;
+const contenedorProyectos = document.getElementById("contenedor");
+const esListadoProyectos = !!contenedorProyectos && !!document.getElementById("proyectos-count");
+const inputBusquedaProyectos = document.getElementById("buscar-proyecto");
+const btnLimpiarProyectos = document.getElementById("limpiar-busqueda");
+const countProyectos = document.getElementById("proyectos-count");
+const countSinEmpleados = document.getElementById("proyectos-sin-empleados");
+const etiquetaProyectos = document.getElementById("etiqueta-proyectos");
+const etiquetaSinEmpleados = document.getElementById("etiqueta-sin-empleados");
+const contadorProyectos = document.getElementById("contador-listado");
+const errorProyectos = document.getElementById("error-msg");
 
-  const proyectos = await getProyectos();
-  const clientes = await getClientes();
-  actualizarProyectosCount(proyectos.length);
+const ICONO_LAPIZ_PROYECTO = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M12 20h9"></path>
+  <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+</svg>`;
 
-  contenedor.innerHTML = "";
+const ICONO_CAJA_PROYECTO = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="m7.5 4.27 9 5.15"></path>
+  <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path>
+  <path d="m3.3 7 8.7 5 8.7-5"></path>
+  <path d="M12 22V12"></path>
+</svg>`;
 
-  if (proyectos.length === 0) {
-    contenedor.innerHTML = "<p>No hay proyectos registrados.</p>";
+const ICONO_OBRA = `<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <rect x="5" y="4" width="14" height="17" rx="2"></rect>
+  <path d="M9 4V3h6v1"></path>
+  <path d="M9 10h6"></path>
+  <path d="M9 14h6"></path>
+  <path d="M9 18h4"></path>
+</svg>`;
+
+// Normaliza para buscar sin distinguir mayúsculas ni acentos
+function normalizarTextoProyecto(valor) {
+  return String(valor ?? "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+function escaparHtmlProyecto(valor) {
+  return String(valor ?? "").replace(/[&<>"']/g, (caracter) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[caracter]));
+}
+
+function formatearCostoProyecto(valor) {
+  if (valor === null || valor === undefined || valor === "") return "—";
+  const numero = Number(valor);
+  if (!Number.isFinite(numero)) return "—";
+  return new Intl.NumberFormat("es-AR", {
+    style: "currency",
+    currency: "ARS",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2
+  }).format(numero);
+}
+
+function formatearFechaProyecto(valor) {
+  const texto = String(valor ?? "").trim();
+  const partes = /^(\d{4})-(\d{2})-(\d{2})$/.exec(texto);
+  if (!partes) return texto || "—";
+  return `${partes[3]}/${partes[2]}/${partes[1]}`;
+}
+
+function formatearDuracionProyecto(valor) {
+  const dias = Number(valor);
+  if (!Number.isFinite(dias) || dias <= 0) return "Sin duración";
+  return `${dias} ${dias === 1 ? "día" : "días"}`;
+}
+
+function obtenerEmpleadosProyecto(proyecto) {
+  return String(proyecto?.empleados_nombres || "")
+    .split(",")
+    .map((nombre) => nombre.trim())
+    .filter(Boolean);
+}
+
+function nombreClienteProyecto(proyecto) {
+  const nombre = `${proyecto?.cliente_nombre || ""} ${proyecto?.cliente_apellido || ""}`.trim();
+  return nombre || "Sin cliente";
+}
+
+function coincideBusquedaProyecto(proyecto, termino) {
+  if (!termino) return true;
+  return [
+    proyecto?.tipo,
+    proyecto?.codigo,
+    proyecto?.direccion,
+    proyecto?.cliente_nombre,
+    proyecto?.cliente_apellido,
+    proyecto?.empleados_nombres,
+    proyecto?.fecha,
+    formatearFechaProyecto(proyecto?.fecha)
+  ].some((campo) => normalizarTextoProyecto(campo).includes(termino));
+}
+
+function mostrarErrorProyectos(mensaje) {
+  if (!errorProyectos) return;
+  if (!mensaje) {
+    errorProyectos.textContent = "";
+    errorProyectos.style.display = "none";
     return;
   }
-
-  let fila;
-  proyectos.forEach((proyecto) => {
-    const cliente = clientes.find(c => c.id_cliente === proyecto.id_cliente);
-    const nombreCliente = cliente
-      ? `${cliente.nombre} ${cliente.apellido || ""}`
-      : "Sin asignar";
-
-    const card = document.createElement("div");
-    card.className = "proyecto-item";
-    card.id = proyecto.id_proyecto;
-
-    card.innerHTML = `
-      <div class="proyecto-info">
-        <h2>${proyecto.tipo || "Sin tipo"}</h2>
-        <p><strong>Cliente:</strong> ${nombreCliente}</p>
-        <p><strong>Dirección:</strong> ${proyecto.direccion || "-"}</p>
-        <p><strong>Costo:</strong> $${proyecto.costo || 0}</p>
-        <p><strong>Duración:</strong> ${proyecto.duracion || 0} días</p>
-        <p><strong>Fecha:</strong> ${proyecto.fecha || "-"}</p>
-        <p><strong>Código:</strong> ${proyecto.codigo || "-"}</p>
-        <p><strong>Empleados:</strong> ${proyecto.empleados_nombres || "Sin asignar"}</p>
-      </div>
-
-      <div class="proyecto-actions">
-        <button class="btn-editar" value="${proyecto.id_proyecto}">
-          <img src="../../public/icons/content-modified.svg" alt="Editar">
-        </button>
-        <button class="btn-productos" value="${proyecto.id_proyecto}">
-          <img src="../../public/icons/lineicons--box-closed.svg" alt="Productos">
-          Productos
-        </button>
-      </div>
-    `;
-
-    contenedor.appendChild(card);
-  });
-
-  obtenerIdProyecto();
+  errorProyectos.textContent = mensaje;
+  errorProyectos.style.display = "flex";
 }
 
-function actualizarProyectosCount(cantidad) {
-  const contador = document.getElementById("proyectos-count");
-  if (contador) contador.textContent = cantidad;
+function actualizarBotonLimpiarProyectos() {
+  if (btnLimpiarProyectos) btnLimpiarProyectos.hidden = !(inputBusquedaProyectos?.value || "").trim();
 }
 
-function obtenerIdProyecto() {
-  const botonesEditar = document.querySelectorAll(".btn-editar");
-  botonesEditar.forEach(boton => {
-    boton.addEventListener("click", (e) => {
-      const id = e.currentTarget.value;
-      window.location.href = `modificarProyecto.html?id=${id}`;
+function limpiarBusquedaProyectos() {
+  if (!inputBusquedaProyectos) return;
+  inputBusquedaProyectos.value = "";
+  inputBusquedaProyectos.focus();
+  actualizarBotonLimpiarProyectos();
+  cargarProyectos();
+}
+
+function crearEstadoVacioProyectos({ hayProyectos, conFiltro }) {
+  const caja = document.createElement("div");
+  caja.className = "estado-vacio";
+  caja.innerHTML = `<div class="estado-vacio-icono">${ICONO_OBRA}</div>`;
+
+  let titulo;
+  let detalle;
+  let accion;
+  let claseBoton = "btn-agregar";
+  let alHacerClic;
+
+  if (!hayProyectos) {
+    titulo = "Todavía no hay proyectos";
+    detalle = "Creá el primer proyecto para asignarle un cliente, empleados y productos.";
+    accion = "Nuevo proyecto";
+    alHacerClic = () => {
+      window.location.href = "agregarProyecto.html";
+    };
+  } else if (conFiltro) {
+    titulo = "No se encontraron proyectos";
+    detalle = "Probá con otro tipo, cliente, código, dirección o empleado.";
+    accion = "Limpiar búsqueda";
+    claseBoton = "btn-secundario";
+    alHacerClic = limpiarBusquedaProyectos;
+  } else {
+    titulo = "No hay proyectos para mostrar";
+    detalle = "Probá actualizando el listado.";
+    accion = "Actualizar";
+    claseBoton = "btn-secundario";
+    alHacerClic = () => cargarProyectos();
+  }
+
+  const encabezado = document.createElement("h2");
+  encabezado.textContent = titulo;
+
+  const texto = document.createElement("p");
+  texto.textContent = detalle;
+
+  const boton = document.createElement("button");
+  boton.type = "button";
+  boton.className = claseBoton;
+  boton.textContent = accion;
+  boton.addEventListener("click", alHacerClic);
+
+  caja.append(encabezado, texto, boton);
+  return caja;
+}
+
+function actualizarResumenProyectos({ total, sinEmpleados, visibles }) {
+  if (countProyectos) countProyectos.textContent = total;
+  if (countSinEmpleados) countSinEmpleados.textContent = sinEmpleados;
+  if (etiquetaProyectos) etiquetaProyectos.textContent = total === 1 ? "proyecto" : "proyectos";
+  if (etiquetaSinEmpleados) etiquetaSinEmpleados.textContent = sinEmpleados === 1 ? "sin empleado" : "sin empleados";
+  if (contadorProyectos) {
+    const sustantivo = total === 1 ? "proyecto" : "proyectos";
+    contadorProyectos.textContent = `Mostrando ${visibles} de ${total} ${sustantivo}`;
+  }
+}
+
+function crearFilaProyecto(proyecto) {
+  const empleados = obtenerEmpleadosProyecto(proyecto);
+  const chipsEmpleados = empleados.length
+    ? `<span class="empleados-lista">${empleados
+        .map((nombre) => `<span class="chip chip-empleado">${escaparHtmlProyecto(nombre)}</span>`)
+        .join("")}</span>`
+    : '<span class="dato-vacio">Sin empleados</span>';
+
+  const fila = document.createElement("tr");
+  fila.className = "fila-proyecto";
+  fila.id = `proyecto-${proyecto.id_proyecto}`;
+
+  fila.innerHTML = `
+    <td class="celda-proyecto" data-label="Proyecto">
+      <span class="proyecto-tipo">${escaparHtmlProyecto(proyecto.tipo || "Sin tipo")}</span>
+      <span class="proyecto-codigo">${escaparHtmlProyecto(proyecto.codigo || "Sin código")}</span>
+    </td>
+    <td class="celda-cliente" data-label="Cliente">${escaparHtmlProyecto(nombreClienteProyecto(proyecto))}</td>
+    <td data-label="Empleados">${chipsEmpleados}</td>
+    <td class="celda-direccion" data-label="Dirección">${escaparHtmlProyecto(proyecto.direccion || "—")}</td>
+    <td class="celda-fecha" data-label="Fecha">
+      <span class="fecha-contenido">
+        <span class="fecha-valor">${escaparHtmlProyecto(formatearFechaProyecto(proyecto.fecha))}</span>
+        <span class="fecha-duracion">${escaparHtmlProyecto(formatearDuracionProyecto(proyecto.duracion))}</span>
+      </span>
+    </td>
+    <td class="celda-costo" data-label="Costo">${escaparHtmlProyecto(formatearCostoProyecto(proyecto.costo))}</td>
+    <td class="celda-acciones">
+      <button type="button" class="btn-editar" value="${proyecto.id_proyecto}" title="Editar proyecto">
+        ${ICONO_LAPIZ_PROYECTO}
+        <span>Editar</span>
+      </button>
+      <button type="button" class="btn-productos" value="${proyecto.id_proyecto}" title="Ver productos del proyecto">
+        ${ICONO_CAJA_PROYECTO}
+        <span>Productos</span>
+      </button>
+    </td>
+  `;
+
+  return fila;
+}
+
+function crearTablaProyectos(proyectos) {
+  const tabla = document.createElement("table");
+  tabla.className = "tabla-proyectos";
+  tabla.innerHTML = `
+    <caption class="sr-only">Listado de proyectos</caption>
+    <thead>
+      <tr>
+        <th scope="col">Proyecto</th>
+        <th scope="col">Cliente</th>
+        <th scope="col">Empleados</th>
+        <th scope="col" class="celda-direccion">Dirección</th>
+        <th scope="col" class="celda-fecha">Fecha</th>
+        <th scope="col" class="celda-costo">Costo</th>
+        <th scope="col">Acciones</th>
+      </tr>
+    </thead>
+  `;
+
+  const cuerpo = document.createElement("tbody");
+  proyectos.forEach((proyecto) => cuerpo.appendChild(crearFilaProyecto(proyecto)));
+  tabla.appendChild(cuerpo);
+
+  return tabla;
+}
+
+function conectarAccionesProyectos() {
+  contenedorProyectos.querySelectorAll(".btn-editar").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      window.location.href = `modificarProyecto.html?id=${btn.value}`;
     });
   });
 
-  const botonesProductos = document.querySelectorAll(".btn-productos");
-  botonesProductos.forEach(boton => {
-    boton.addEventListener("click", (e) => {
-      const id = e.currentTarget.value;
-      window.location.href = `productosProyecto.html?id=${id}`;
+  contenedorProyectos.querySelectorAll(".btn-productos").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      window.location.href = `productosProyecto.html?id=${btn.value}`;
     });
   });
+}
+
+async function cargarProyectos() {
+  if (!esListadoProyectos) return;
+
+  try {
+
+    mostrarErrorProyectos("");
+    const proyectos = await getProyectos();
+    const termino = normalizarTextoProyecto((inputBusquedaProyectos?.value || "").trim());
+    const visibles = termino
+      ? proyectos.filter((proyecto) => coincideBusquedaProyecto(proyecto, termino))
+      : proyectos;
+    const sinEmpleados = proyectos.filter(
+      (proyecto) => obtenerEmpleadosProyecto(proyecto).length === 0
+    ).length;
+
+    actualizarResumenProyectos({
+      total: proyectos.length,
+      sinEmpleados,
+      visibles: visibles.length
+    });
+    actualizarBotonLimpiarProyectos();
+
+    contenedorProyectos.innerHTML = "";
+
+    if (visibles.length === 0) {
+      contenedorProyectos.appendChild(crearEstadoVacioProyectos({
+        hayProyectos: proyectos.length > 0,
+        conFiltro: !!termino
+      }));
+      return;
+    }
+
+    contenedorProyectos.appendChild(crearTablaProyectos(visibles));
+    conectarAccionesProyectos();
+
+  } catch (error) {
+
+    mostrarErrorProyectos("No se pudieron cargar los proyectos.");
+    console.error("Error al cargar proyectos:", error);
+
+  }
+}
+
+if (esListadoProyectos) {
+  const alCambiarBusqueda = () => {
+    actualizarBotonLimpiarProyectos();
+    cargarProyectos();
+  };
+
+  inputBusquedaProyectos?.addEventListener("input", alCambiarBusqueda);
+  inputBusquedaProyectos?.addEventListener("search", alCambiarBusqueda);
+  btnLimpiarProyectos?.addEventListener("click", limpiarBusquedaProyectos);
 }
 
 

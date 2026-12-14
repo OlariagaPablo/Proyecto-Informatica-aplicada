@@ -6,20 +6,71 @@
   <title>Proyectos</title>
   <link rel="stylesheet" href="./style.css">
 </head>
-<body>
+<body class="body-listado">
   <div class="proyectos-container">
     <header class="proyectos-header">
-      <button id="home" class="btn-volver">←</button>
-      <h1>Proyectos</h1>
-      <button id="btn-add-proyecto" class="btn-agregar">+ Agregar</button>
+      <div class="header-titulo">
+        <button id="home" class="btn-volver" type="button" aria-label="Volver al inicio" title="Volver">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5"></path>
+            <path d="m12 19-7-7 7-7"></path>
+          </svg>
+        </button>
+        <div class="header-texto">
+          <h1>Proyectos</h1>
+          <p class="subtitulo">Gestión de obras y servicios</p>
+        </div>
+      </div>
+
+      <button id="btn-add-proyecto" class="btn-agregar" type="button">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+          <path d="M12 5v14"></path>
+          <path d="M5 12h14"></path>
+        </svg>
+        Nuevo proyecto
+      </button>
     </header>
 
-    <!-- Contador -->
-    <p class="contador">Total de proyectos: <span id="proyectos-count">0</span></p>
+    <section class="listado-toolbar" aria-label="Búsqueda del listado">
+      <div class="buscador">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-3.5-3.5"></path>
+        </svg>
+        <input
+          type="search"
+          id="buscar-proyecto"
+          placeholder="Buscar por tipo, cliente, código, dirección o empleado"
+          aria-label="Buscar proyectos"
+          autocomplete="off"
+        >
+        <button type="button" id="limpiar-busqueda" class="limpiar-busqueda" aria-label="Limpiar búsqueda" title="Limpiar búsqueda" hidden>
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <path d="M18 6 6 18"></path>
+            <path d="m6 6 12 12"></path>
+          </svg>
+        </button>
+      </div>
+    </section>
 
-    <!-- Contenedor dinámico donde script.js inyecta los proyectos -->
-    <main id="contenedor" class="proyectos-lista">
-      <!-- Aquí se llenan las cards con cargarProyectos() -->
+    <section class="listado-resumen" aria-label="Resumen de proyectos">
+      <div class="chips-resumen">
+        <span class="chip chip-proyectos">
+          <span class="chip-dot" aria-hidden="true"></span>
+          <span id="proyectos-count">0</span> <span id="etiqueta-proyectos">proyectos</span>
+        </span>
+        <span class="chip chip-neutro">
+          <span class="chip-dot" aria-hidden="true"></span>
+          <span id="proyectos-sin-empleados">0</span> <span id="etiqueta-sin-empleados">sin empleados</span>
+        </span>
+      </div>
+      <p class="contador" id="contador-listado" aria-live="polite">Mostrando 0 de 0</p>
+    </section>
+
+    <div id="error-msg" class="error-notification"></div>
+
+    <main id="contenedor" class="listado-proyectos">
+      <!-- script.js llena esto con cargarProyectos() -->
     </main>
   </div>
 
