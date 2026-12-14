@@ -77,7 +77,20 @@ export async function initDatabase(electronApp = app) {
           reject(pragmaErr);
           return;
         }
-        resolve(connection);
+
+        // Producto único por nombre + tipo + proveedor. Los productos sin proveedor
+        // (proveedor eliminado) no cuentan como duplicados entre sí, así borrar
+        // varios proveedores nunca falla. IF NOT EXISTS: sirve para bases nuevas y ya instaladas.
+        connection.run(
+          `CREATE UNIQUE INDEX IF NOT EXISTS ux_producto_nombre_tipo_proveedor
+           ON Producto (LOWER(TRIM(nombre)), id_tipo, id_proveedor)`,
+          (indexErr) => {
+            if (indexErr) {
+              console.error('No se pudo crear el índice único de Producto:', indexErr.message);
+            }
+            resolve(connection);
+          }
+        );
       });
     });
     connection.on('error', (connectionErr) => {
