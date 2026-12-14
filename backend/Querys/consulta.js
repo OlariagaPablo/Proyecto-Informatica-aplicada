@@ -99,6 +99,7 @@ export async function initDatabase(electronApp = app) {
   });
 
   await migrarClienteActivo(db);
+  await migrarProyectoActivo(db);
 
   return db;
 }
@@ -127,6 +128,38 @@ function migrarClienteActivo(database) {
             return;
           }
           console.log('Migración aplicada: columna Cliente.activo agregada.');
+          resolve();
+        }
+      );
+    });
+  });
+}
+
+// Migración idempotente: agrega Proyecto.activo a bases creadas antes de
+// implementar la baja lógica de proyectos. Los proyectos existentes quedan
+// activos. No borra ni reinicia nada.
+function migrarProyectoActivo(database) {
+  return new Promise((resolve, reject) => {
+    database.all('PRAGMA table_info(Proyecto)', (err, columnas) => {
+      if (err) {
+        reject(err);
+        return;
+      }
+
+      const yaExiste = (columnas || []).some((columna) => columna.name === 'activo');
+      if (yaExiste) {
+        resolve();
+        return;
+      }
+
+      database.run(
+        'ALTER TABLE Proyecto ADD COLUMN activo INTEGER NOT NULL DEFAULT 1',
+        (alterErr) => {
+          if (alterErr) {
+            reject(alterErr);
+            return;
+          }
+          console.log('Migración aplicada: columna Proyecto.activo agregada.');
           resolve();
         }
       );
@@ -816,7 +849,9 @@ export const guardarProyecto = (proyecto) => {
   });
 };
 
-export const getProyectos = () => {
+// Listado compartido por activos y eliminados: la baja es lógica, así que el
+// proyecto conserva empleados, productos e historial.
+const listarProyectos = (activo) => {
   return new Promise((resolve, reject) => {
     const database = getDbOrThrow();
     database.all(
@@ -826,7 +861,9 @@ export const getProyectos = () => {
        LEFT JOIN Cliente C ON P.id_cliente = C.id_cliente
        LEFT JOIN Empleado_Proyecto EP ON P.id_proyecto = EP.id_proyecto
        LEFT JOIN Empleado E ON EP.id_empleado = E.id_empleado
+       WHERE P.activo = ?
        GROUP BY P.id_proyecto`,
+      [activo ? 1 : 0],
       (err, rows) => {
         if (err) reject(err);
         else resolve(rows);
@@ -835,6 +872,9 @@ export const getProyectos = () => {
   });
 };
 
+export const getProyectos = () => listarProyectos(1);
+
+export const getProyectosEliminados = () => listarProyectos(0);
 
 export const getProyectoById = (id) => {
   return new Promise((resolve, reject) => {
@@ -895,29 +935,29 @@ export const updateProyecto = (id, data) => {
   });
 };
 
-// Elimina el proyecto y devuelve al stock lo que tenía asignado (antes el
-// CASCADE borraba Producto_Proyecto sin devolver nada). Todo en una transacción.
-export const eliminarProyecto = (id) =>
-  enCola(async () => {
+// Baja lógica: el proyecto deja de listarse y de ofrecerse para facturación y
+// simulación, pero conserva sus empleados, productos asignados e historial.
+// Antes se borraba físicamente y se devolvían los productos al stock.
+export const setProyectoActivo = (id, activo) => {
+  return new Promise((resolve, reject) => {
     const database = getDbOrThrow();
-    await dbRun(database, 'BEGIN TRANSACTION');
-    try {
-      await dbRun(
-        database,
-        `UPDATE Producto
-            SET stock = stock + (SELECT PP.cantidad FROM Producto_Proyecto PP
-                                  WHERE PP.id_proyecto = ? AND PP.id_producto = Producto.id_producto)
-          WHERE id_producto IN (SELECT id_producto FROM Producto_Proyecto WHERE id_proyecto = ?)`,
-        [id, id]
-      );
-      const r = await dbRun(database, 'DELETE FROM Proyecto WHERE id_proyecto = ?', [id]);
-      await dbRun(database, 'COMMIT');
-      return { changes: r.changes };
-    } catch (e) {
-      await dbRun(database, 'ROLLBACK').catch(() => {});
-      throw e;
-    }
+    database.run(
+      'UPDATE Proyecto SET activo = ? WHERE id_proyecto = ?',
+      [activo ? 1 : 0, id],
+      function (err) {
+        if (err) {
+          reject(err);
+        } else {
+          resolve({ changes: this.changes });
+        }
+      }
+    );
   });
+};
+
+export const eliminarProyecto = (id) => setProyectoActivo(id, 0);
+
+export const reactivarProyecto = (id) => setProyectoActivo(id, 1);
 
 // ======================================
 // ===  PRODUCTOS ASIGNADOS A PROYECTO  =
@@ -1244,7 +1284,7 @@ export const crearFactura = (id_proyecto, fecha) => {
     const database = getDbOrThrow();
  
     database.get(
-      'SELECT id_cliente FROM Proyecto WHERE id_proyecto = ?',
+      'SELECT id_cliente FROM Proyecto WHERE id_proyecto = ? AND activo = 1',
       [id_proyecto],
       (err, proyecto) => {
         if (err) return reject(err);
