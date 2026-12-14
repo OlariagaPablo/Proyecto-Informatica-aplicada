@@ -101,6 +101,56 @@ body {
   box-shadow: 0 6px 16px rgba(0,0,0,0.12);
 }
 
+/* Cliente desactivado: visible solo con "Mostrar inactivos" */
+.cliente-item.cliente-inactivo {
+  opacity: 0.65;
+  border-style: dashed;
+  background: #fafafa;
+}
+
+.cliente-item.cliente-inactivo:hover {
+  opacity: 1;
+}
+
+.badge-inactivo {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eceff1;
+  color: #546e7a;
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.contador-inactivos {
+  color: #888;
+}
+
+.toggle-inactivos {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 14px;
+  color: #666;
+  font-size: 14px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.toggle-inactivos input {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+.lista-vacia {
+  color: #666;
+  font-size: 14px;
+  padding: 10px 0;
+}
+
 /* Info del cliente */
 .cliente-info {
   display: flex;
@@ -262,6 +312,41 @@ body {
   background: #a5d6a7;
 }
 
+/* Baja lógica: desactivar / reactivar */
+.btn-desactivar {
+  background: #ffe0b2;
+  color: #8d4b00;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 16px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.btn-desactivar:hover {
+  background: #ffcc80;
+}
+
+.btn-reactivar {
+  background: #c8e6c9;
+  color: #1b5e20;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 16px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.btn-reactivar:hover {
+  background: #a5d6a7;
+}
+
+.btn-desactivar:disabled,
+.btn-reactivar:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 
 .error-notification {
     /* Ocultar por defecto (mostrarError() la muestra con display: flex) */
@@ -293,6 +378,17 @@ body {
     margin-right: 10px;
 }
 
+/* Variante verde para avisos de éxito (ej.: cliente reactivado) */
+.error-notification.aviso-ok {
+    background-color: #e8f5e9;
+    color: #1b5e20;
+    border-color: #1b5e20;
+}
+
+.error-notification.aviso-ok::before {
+    content: '✓';
+}
+
 /* ==== ELIMINAR CLIENTE ==== */
 
 .body-eliminar {
@@ -319,6 +415,29 @@ body {
   font-weight: 600;
   color: #333;
   margin-bottom: 30px;
+}
+
+.eliminar-detalle {
+  color: #555;
+  font-size: 14px;
+  line-height: 1.45;
+  margin: -12px 0 24px;
+}
+
+.eliminar-error {
+  display: none;
+  background: #fce4e4;
+  color: #c00000;
+  border: 1px solid #c00000;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  text-align: left;
+}
+
+.eliminar-error.visible {
+  display: block;
 }
 
 .eliminar-botones {

@@ -45,7 +45,8 @@
 			email TEXT NOT NULL UNIQUE,
 			telefono TEXT,
 			direccion TEXT,
-			codigo_postal TEXT
+			codigo_postal TEXT,
+			activo INTEGER NOT NULL DEFAULT 1
 		);
 
 		------------Tabla de Proveedores y Producto------------

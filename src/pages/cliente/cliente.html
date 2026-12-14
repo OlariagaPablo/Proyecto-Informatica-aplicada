@@ -15,7 +15,13 @@
     </header>
 
     <!-- Contador -->
-    <p class="contador">Total de clientes: <span id="clientes-count">0</span></p>
+    <p class="contador">
+      Total de clientes: <span id="clientes-count">0</span><span id="clientes-inactivos" class="contador-inactivos"></span>
+      <label class="toggle-inactivos">
+        <input type="checkbox" id="mostrar-inactivos">
+        Mostrar inactivos
+      </label>
+    </p>
 
     <!-- Contenedor dinámico donde script.js inyecta clientes -->
     <main id="contenedor" class="clientes-lista">

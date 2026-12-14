@@ -21,7 +21,8 @@ import {
     createCliente,
     getClienteById,
     updateCliente,
-    eliminarCliente,
+    getClienteDependencias,
+    setClienteActivo,
 
     // Funciones de Inventario
     getInventario,
@@ -196,15 +197,19 @@ ipcMain.handle("update-cliente", requireRole('administrador')(withAudit('Cliente
     }
 )));
 
-ipcMain.handle("delete-cliente", requireRole('administrador')(withAudit('Clientes', 'baja')(
+ipcMain.handle("get-cliente-dependencias", requireRole('administrador')(async (event, id) => {
+    return await getClienteDependencias(id);
+}));
+
+ipcMain.handle("desactivar-cliente", requireRole('administrador')(withAudit('Clientes', 'baja')(
     async (event, id) => {
-        try {
-            const result = await eliminarCliente(id);
-            return result;
-        } catch (error) {
-            console.error("Error al eliminar cliente:", error);
-            throw error;
-        }
+        return await setClienteActivo(id, 0);
+    }
+)));
+
+ipcMain.handle("reactivar-cliente", requireRole('administrador')(withAudit('Clientes', 'modificacion')(
+    async (event, id) => {
+        return await setClienteActivo(id, 1);
     }
 )));
 
