@@ -1113,7 +1113,7 @@ export const getEmpleados = () => {
     // una sola consulta, en vez de hacer N+1 queries.
     // JOIN con Usuarios + filtro activo=1 para no listar empleados dados de baja.
     database.all(
-      `SELECT E.*, GROUP_CONCAT(Es.titulo, ', ') AS especialidades
+      `SELECT E.*, U.email AS email, GROUP_CONCAT(Es.titulo, ', ') AS especialidades
        FROM Empleado E
        INNER JOIN Usuarios U ON E.id_usuario = U.id_usuario
        LEFT JOIN Empleado_Especialidad EE ON E.id_empleado = EE.id_empleado

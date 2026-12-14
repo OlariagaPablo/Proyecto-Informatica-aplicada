@@ -127,65 +127,251 @@ function valorCampo(prefijo, campo) {
 if (document.getElementById('contenedor') && document.getElementById('empleados-count')) {
 
   const contenedor = document.getElementById('contenedor');
-  const contador = document.getElementById('empleados-count');
+  const countEmpleados = document.getElementById('empleados-count');
+  const countSinEspecialidades = document.getElementById('empleados-sin-especialidades');
+  const etiquetaEmpleados = document.getElementById('etiqueta-empleados');
+  const etiquetaSinEspecialidades = document.getElementById('etiqueta-sin-especialidades');
+  const contadorListado = document.getElementById('contador-listado');
+  const inputBusqueda = document.getElementById('buscar-empleado');
+  const btnLimpiar = document.getElementById('limpiar-busqueda');
   const btnAdd = document.getElementById('btn-add-empleado');
   const btnHome = document.getElementById('home');
+
+  const ICONO_LAPIZ = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M12 20h9"></path>
+    <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+  </svg>`;
+
+  const ICONO_BAJA = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="9"></circle>
+    <path d="M8 12h8"></path>
+  </svg>`;
+
+  const ICONO_USUARIOS = `<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+    <circle cx="9" cy="7" r="4"></circle>
+    <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+    <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+  </svg>`;
+
+  // Normaliza para buscar sin distinguir mayúsculas ni acentos
+  function normalizarTexto(valor) {
+    return String(valor ?? '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+  }
+
+  function escaparHtml(valor) {
+    return String(valor ?? '').replace(/[&<>"']/g, (caracter) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[caracter]));
+  }
+
+  function obtenerEspecialidades(empleado) {
+    return String(empleado.especialidades || '')
+      .split(',')
+      .map((titulo) => titulo.trim())
+      .filter(Boolean);
+  }
+
+  function coincideBusqueda(empleado, termino) {
+    if (!termino) return true;
+    return [
+      empleado.nombre,
+      empleado.apellido,
+      empleado.email,
+      empleado.direccion,
+      empleado.codigo_postal,
+      empleado.especialidades
+    ].some((campo) => normalizarTexto(campo).includes(termino));
+  }
+
+  function actualizarBotonLimpiar() {
+    if (btnLimpiar) btnLimpiar.hidden = !(inputBusqueda?.value || '').trim();
+  }
+
+  function limpiarBusqueda() {
+    if (!inputBusqueda) return;
+    inputBusqueda.value = '';
+    inputBusqueda.focus();
+    actualizarBotonLimpiar();
+    cargarEmpleados();
+  }
+
+  function crearEstadoVacio({ hayEmpleados, conFiltro }) {
+    const caja = document.createElement('div');
+    caja.className = 'estado-vacio';
+    caja.innerHTML = `<div class="estado-vacio-icono">${ICONO_USUARIOS}</div>`;
+
+    let titulo;
+    let detalle;
+    let accion;
+    let claseBoton = 'btn-agregar';
+    let alHacerClic;
+
+    if (!hayEmpleados) {
+      titulo = 'Todavía no hay empleados';
+      detalle = 'Agregá el primer empleado para poder asignarlo a proyectos y especialidades.';
+      accion = 'Nuevo empleado';
+      alHacerClic = () => {
+        window.location.href = '../usuarios/agregarUsuario.html?origen=empleados';
+      };
+    } else if (conFiltro) {
+      titulo = 'No se encontraron empleados';
+      detalle = 'Probá con otro nombre, email, especialidad o dirección.';
+      accion = 'Limpiar búsqueda';
+      claseBoton = 'btn-secundario';
+      alHacerClic = limpiarBusqueda;
+    } else {
+      titulo = 'No hay empleados para mostrar';
+      detalle = 'Probá actualizando el listado.';
+      accion = 'Actualizar';
+      claseBoton = 'btn-secundario';
+      alHacerClic = () => cargarEmpleados();
+    }
+
+    const encabezado = document.createElement('h2');
+    encabezado.textContent = titulo;
+
+    const texto = document.createElement('p');
+    texto.textContent = detalle;
+
+    const boton = document.createElement('button');
+    boton.type = 'button';
+    boton.className = claseBoton;
+    boton.textContent = accion;
+    boton.addEventListener('click', alHacerClic);
+
+    caja.append(encabezado, texto, boton);
+    return caja;
+  }
+
+  function actualizarResumen({ total, sinEspecialidades, visibles }) {
+    if (countEmpleados) countEmpleados.textContent = total;
+    if (countSinEspecialidades) countSinEspecialidades.textContent = sinEspecialidades;
+    if (etiquetaEmpleados) etiquetaEmpleados.textContent = total === 1 ? 'empleado' : 'empleados';
+    if (etiquetaSinEspecialidades) {
+      etiquetaSinEspecialidades.textContent = sinEspecialidades === 1
+        ? 'sin especialidad'
+        : 'sin especialidades';
+    }
+    if (contadorListado) {
+      const sustantivo = total === 1 ? 'empleado' : 'empleados';
+      contadorListado.textContent = `Mostrando ${visibles} de ${total} ${sustantivo}`;
+    }
+  }
+
+  function crearFila(empleado) {
+    const nombreCompleto = `${empleado.nombre || ''} ${empleado.apellido || ''}`.trim();
+    const especialidades = obtenerEspecialidades(empleado);
+
+    const fila = document.createElement('tr');
+    fila.className = 'empleado-item';
+    fila.id = empleado.id_empleado;
+
+    const chipsEspecialidades = especialidades.length
+      ? `<span class="especialidades-lista">${especialidades
+          .map((titulo) => `<span class="chip chip-especialidad">${escaparHtml(titulo)}</span>`)
+          .join('')}</span>`
+      : '<span class="dato-vacio">Sin especialidades</span>';
+
+    fila.innerHTML = `
+      <td class="celda-empleado" data-label="Empleado">
+        <span class="empleado-nombre">${escaparHtml(nombreCompleto || 'Sin nombre')}</span>
+        <span class="empleado-email">${escaparHtml(empleado.email || 'Sin email')}</span>
+      </td>
+      <td data-label="Especialidades">${chipsEspecialidades}</td>
+      <td class="celda-direccion" data-label="Dirección">${escaparHtml(empleado.direccion || '—')}</td>
+      <td class="celda-postal" data-label="Código postal">${escaparHtml(empleado.codigo_postal || '—')}</td>
+      <td class="celda-acciones">
+        <button type="button" class="btn-editar" value="${empleado.id_empleado}" title="Editar empleado">
+          ${ICONO_LAPIZ}
+          <span>Editar</span>
+        </button>
+        <button type="button" class="btn-desactivar" value="${empleado.id_empleado}" title="Desactivar empleado">
+          ${ICONO_BAJA}
+          <span>Desactivar</span>
+        </button>
+      </td>
+    `;
+
+    return fila;
+  }
+
+  function crearTabla(empleados) {
+    const tabla = document.createElement('table');
+    tabla.className = 'tabla-empleados';
+    tabla.innerHTML = `
+      <caption class="sr-only">Listado de empleados</caption>
+      <thead>
+        <tr>
+          <th scope="col">Empleado</th>
+          <th scope="col">Especialidades</th>
+          <th scope="col" class="celda-direccion">Dirección</th>
+          <th scope="col" class="celda-postal">Código postal</th>
+          <th scope="col">Acciones</th>
+        </tr>
+      </thead>
+    `;
+
+    const cuerpo = document.createElement('tbody');
+    empleados.forEach((empleado) => cuerpo.appendChild(crearFila(empleado)));
+    tabla.appendChild(cuerpo);
+
+    return tabla;
+  }
+
+  function conectarAcciones() {
+    contenedor.querySelectorAll('.btn-editar').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.location.href = `./modificarEmpleado.html?id=${btn.value}`;
+      });
+    });
+
+    contenedor.querySelectorAll('.btn-desactivar').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.location.href = `./eliminarEmpleado.html?id=${btn.value}`;
+      });
+    });
+  }
 
   async function cargarEmpleados() {
 
     try {
 
       const empleados = await window.empleadosAPI.getEmpleados();
+      const termino = normalizarTexto((inputBusqueda?.value || '').trim());
+      const visibles = termino
+        ? empleados.filter((empleado) => coincideBusqueda(empleado, termino))
+        : empleados;
+      const sinEspecialidades = empleados.filter(
+        (empleado) => obtenerEspecialidades(empleado).length === 0
+      ).length;
+
+      actualizarResumen({
+        total: empleados.length,
+        sinEspecialidades,
+        visibles: visibles.length
+      });
+      actualizarBotonLimpiar();
 
       contenedor.innerHTML = '';
-      contador.textContent = empleados.length;
 
-      empleados.forEach((emp) => {
+      if (visibles.length === 0) {
+        contenedor.appendChild(crearEstadoVacio({
+          hayEmpleados: empleados.length > 0,
+          conFiltro: !!termino
+        }));
+        return;
+      }
 
-        const card = document.createElement('div');
-        card.className = 'empleado-card';
-
-        card.innerHTML = `
-          <div class="empleado-info">
-            <strong>${emp.nombre} ${emp.apellido}</strong>
-            <span>${emp.direccion || 'Sin dirección'}</span>
-            <span class="especialidades-tags">${emp.especialidades || 'Sin especialidades'}</span>
-          </div>
-
-          <div class="empleado-acciones">
-            <button class="btn-editar" data-id="${emp.id_empleado}">
-              Editar
-            </button>
-
-            <button class="btn-eliminar" data-id="${emp.id_empleado}">
-              Desactivar
-            </button>
-          </div>
-        `;
-
-        contenedor.appendChild(card);
-
-      });
-
-      contenedor.querySelectorAll('.btn-editar').forEach((btn) => {
-
-        btn.addEventListener('click', () => {
-
-          window.location.href = `./modificarEmpleado.html?id=${btn.dataset.id}`;
-
-        });
-
-      });
-
-      contenedor.querySelectorAll('.btn-eliminar').forEach((btn) => {
-
-        btn.addEventListener('click', () => {
-
-          window.location.href = `./eliminarEmpleado.html?id=${btn.dataset.id}`;
-
-        });
-
-      });
+      contenedor.appendChild(crearTabla(visibles));
+      conectarAcciones();
 
     } catch (err) {
 
@@ -195,6 +381,15 @@ if (document.getElementById('contenedor') && document.getElementById('empleados-
     }
 
   }
+
+  const alCambiarBusqueda = () => {
+    actualizarBotonLimpiar();
+    cargarEmpleados();
+  };
+
+  inputBusqueda?.addEventListener('input', alCambiarBusqueda);
+  inputBusqueda?.addEventListener('search', alCambiarBusqueda);
+  btnLimpiar?.addEventListener('click', limpiarBusqueda);
 
   btnAdd?.addEventListener('click', () => {
 
@@ -211,6 +406,7 @@ if (document.getElementById('contenedor') && document.getElementById('empleados-
   cargarEmpleados();
 
 }
+
 
 // ======================================================
 // MODIFICAR EMPLEADO
