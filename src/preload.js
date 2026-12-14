@@ -8,7 +8,9 @@ contextBridge.exposeInMainWorld("api", {
   getClienteById: (id) => ipcRenderer.invoke("get-clientes-by-id", id),
   addCliente: (cliente) => ipcRenderer.invoke("add-cliente", cliente),
   updateCliente: (id, data) => ipcRenderer.invoke("update-cliente", id, data),
-  deleteCliente: (id) => ipcRenderer.invoke("delete-cliente", id),
+  getClienteDependencias: (id) => ipcRenderer.invoke("get-cliente-dependencias", id),
+  desactivarCliente: (id) => ipcRenderer.invoke("desactivar-cliente", id),
+  reactivarCliente: (id) => ipcRenderer.invoke("reactivar-cliente", id),
   addUsuario: (usuario) => ipcRenderer.invoke("add-usuario", usuario),
   logToMain: (msg) => ipcRenderer.send("log-message", msg)
 });

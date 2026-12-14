@@ -18,6 +18,9 @@ document.getElementById("btn-cancelar")?.addEventListener("click", () => {
   window.location.href = "cliente.html";
 });
 
+// Cliente cargado en modificarCliente.html (para saber si está activo)
+let clienteActual = null;
+
 // ---------- Funciones Backend ----------
 
 async function getClientes() {
@@ -45,6 +48,18 @@ function mostrarError(mensaje) {
   if (errorDiv) {
     errorDiv.textContent = mensaje;
     errorDiv.classList.add('error-notification');
+    errorDiv.classList.remove('aviso-ok');
+    errorDiv.style.display = 'flex';
+    errorDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+}
+
+// Aviso de éxito con el mismo contenedor, pero en verde
+function mostrarAviso(mensaje) {
+  const errorDiv = document.getElementById("mensaje-error-duplicado");
+  if (errorDiv) {
+    errorDiv.textContent = mensaje;
+    errorDiv.classList.add('error-notification', 'aviso-ok');
     errorDiv.style.display = 'flex';
     errorDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
@@ -74,7 +89,7 @@ const CAMPOS_CLIENTE = [
 // Reglas de validación por campo (los valores llegan ya recortados con trim)
 const REGLAS = {
   nombre:         val => /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ'\- ]{2,50}$/.test(val),
-  apellido:       val => /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ'\- ]{2,50}$/.test(val),
+  apellido:       val => /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ'\- ]{1,50}$/.test(val),
   documento:      val => /^\d{7,8}$/.test(val),
   direccion:      val => val.length >= 3 && val.length <= 100,
   telefono:       val => /^\+?\d{7,15}$/.test(val),
@@ -197,9 +212,12 @@ function obtenerDatosCliente(prefijo = '') {
   };
 }
 
-function marcarCampoDuplicado(campo, prefijo = '') {
+function marcarCampoDuplicado(campo, prefijo = '', inactivo = false) {
   const etiqueta = ETIQUETAS_CAMPOS[campo] || campo;
-  mostrarError(`Ya existe un cliente con el mismo ${etiqueta}.`);
+  const aviso = inactivo
+    ? " El cliente existente está inactivo: podés reactivarlo desde el listado."
+    : "";
+  mostrarError(`Ya existe un cliente con el mismo ${etiqueta}.${aviso}`);
 
   const id = `${prefijo}${campo}`;
   const input = document.getElementById(id);
@@ -241,62 +259,244 @@ async function validarExistenciaCliente(cliente, idExcluir = null) {
       // Los campos opcionales vacíos no pueden considerarse duplicados
       if (!valor) continue;
 
-      if (otros.some(c => normalizar(c[campo]) === valor)) {
-        return campo;
+      const encontrado = otros.find(c => normalizar(c[campo]) === valor);
+      if (encontrado) {
+        return { campo, inactivo: Number(encontrado.activo) === 0 };
       }
     }
 
-    return false;
+    return null;
   } catch (error) {
     console.error("Error al validar existencia del cliente:", error);
-    return false;
+    return null;
   }
 }
 
 // ---------- CLIENTE: Listado ----------
+
+const ICONO_LAPIZ = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M12 20h9"></path>
+  <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+</svg>`;
+
+const ICONO_USUARIOS = `<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+  <circle cx="9" cy="7" r="4"></circle>
+  <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+  <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+</svg>`;
+
+// Normaliza para buscar sin distinguir mayúsculas ni acentos
+function normalizarTexto(valor) {
+  return String(valor ?? "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+function escaparHtml(valor) {
+  return String(valor ?? "").replace(/[&<>"']/g, (caracter) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[caracter]));
+}
+
+function coincideBusqueda(cliente, termino) {
+  if (!termino) return true;
+  return [
+    cliente.nombre,
+    cliente.apellido,
+    cliente.documento,
+    cliente.telefono,
+    cliente.email,
+    cliente.direccion
+  ].some((campo) => normalizarTexto(campo).includes(termino));
+}
+
+function actualizarBotonLimpiar() {
+  const boton = document.getElementById("limpiar-busqueda");
+  const input = document.getElementById("buscar-cliente");
+  if (boton) boton.hidden = !(input?.value || "").trim();
+}
+
+function limpiarBusquedaClientes() {
+  const input = document.getElementById("buscar-cliente");
+  if (input) {
+    input.value = "";
+    input.focus();
+  }
+  actualizarBotonLimpiar();
+  cargarClientes();
+}
+
+function actualizarResumen({ activos, inactivos, visibles, total }) {
+  const activosEl = document.getElementById("clientes-activos");
+  const inactivosEl = document.getElementById("clientes-inactivos");
+  const etiquetaActivos = document.getElementById("etiqueta-activos");
+  const etiquetaInactivos = document.getElementById("etiqueta-inactivos");
+
+  if (activosEl) activosEl.textContent = activos;
+  if (inactivosEl) inactivosEl.textContent = inactivos;
+  if (etiquetaActivos) etiquetaActivos.textContent = activos === 1 ? "activo" : "activos";
+  if (etiquetaInactivos) etiquetaInactivos.textContent = inactivos === 1 ? "inactivo" : "inactivos";
+
+  const contador = document.getElementById("contador-listado");
+  if (contador) {
+    const sustantivo = total === 1 ? "cliente" : "clientes";
+    contador.textContent = `Mostrando ${visibles} de ${total} ${sustantivo}`;
+  }
+}
+
+function crearEstadoVacio({ hayClientes, conFiltro, incluirInactivos, hayInactivos }) {
+  const caja = document.createElement("div");
+  caja.className = "estado-vacio";
+  caja.innerHTML = `<div class="estado-vacio-icono">${ICONO_USUARIOS}</div>`;
+
+  let titulo;
+  let detalle;
+  let accion;
+  let claseBoton = "btn-agregar";
+  let alHacerClic;
+
+  if (!hayClientes) {
+    titulo = "Todavía no hay clientes";
+    detalle = "Agregá el primer cliente para empezar a gestionar proyectos y facturación.";
+    accion = "Nuevo cliente";
+    alHacerClic = () => {
+      window.location.href = "agregarCliente.html";
+    };
+  } else if (conFiltro) {
+    titulo = "No se encontraron clientes";
+    detalle = "Probá con otro nombre, documento, correo o teléfono.";
+    accion = "Limpiar búsqueda";
+    claseBoton = "btn-secundario";
+    alHacerClic = limpiarBusquedaClientes;
+  } else if (!incluirInactivos && hayInactivos) {
+    titulo = "No hay clientes activos";
+    detalle = "Todos los clientes están desactivados. Podés verlos activando «Mostrar inactivos».";
+    accion = "Mostrar inactivos";
+    alHacerClic = () => {
+      const toggle = document.getElementById("mostrar-inactivos");
+      if (toggle) toggle.checked = true;
+      cargarClientes();
+    };
+  } else {
+    titulo = "No hay clientes para mostrar";
+    detalle = "Probá cambiando los filtros del listado.";
+    accion = "Actualizar";
+    claseBoton = "btn-secundario";
+    alHacerClic = () => cargarClientes();
+  }
+
+  const encabezado = document.createElement("h2");
+  encabezado.textContent = titulo;
+
+  const texto = document.createElement("p");
+  texto.textContent = detalle;
+
+  const boton = document.createElement("button");
+  boton.type = "button";
+  boton.className = claseBoton;
+  boton.textContent = accion;
+  boton.addEventListener("click", alHacerClic);
+
+  caja.append(encabezado, texto, boton);
+  return caja;
+}
 
 async function cargarClientes() {
   const contenedor = document.getElementById("contenedor");
   if (!contenedor) return;
 
   const clientes = await getClientes();
-  actualizarClientesCount(clientes.length);
+  const toggle = document.getElementById("mostrar-inactivos");
+  const incluirInactivos = !!toggle?.checked;
+  const inputBusqueda = document.getElementById("buscar-cliente");
+  const termino = normalizarTexto((inputBusqueda?.value || "").trim());
+
+  const activos = clientes.filter((cliente) => Number(cliente.activo) !== 0);
+  const inactivos = clientes.filter((cliente) => Number(cliente.activo) === 0);
+  const porEstado = incluirInactivos ? clientes : activos;
+  const visibles = termino
+    ? porEstado.filter((cliente) => coincideBusqueda(cliente, termino))
+    : porEstado;
+
+  actualizarResumen({
+    activos: activos.length,
+    inactivos: inactivos.length,
+    visibles: visibles.length,
+    total: clientes.length
+  });
+  actualizarBotonLimpiar();
 
   contenedor.innerHTML = "";
 
-  let fila;
-  clientes.forEach((cliente, index) => {
-    if (index % 2 === 0) {
-      fila = document.createElement("div");
-      fila.className = "clientes-fila";
-      contenedor.appendChild(fila);
-    }
+  if (visibles.length === 0) {
+    contenedor.appendChild(crearEstadoVacio({
+      hayClientes: clientes.length > 0,
+      conFiltro: !!termino,
+      incluirInactivos,
+      hayInactivos: inactivos.length > 0
+    }));
+    return;
+  }
 
-    const card = document.createElement("div");
-    card.className = "cliente-item";
-    card.id = cliente.id_cliente;
+  const tabla = document.createElement("table");
+  tabla.className = "tabla-clientes";
+  tabla.innerHTML = `
+    <caption class="sr-only">Listado de clientes</caption>
+    <thead>
+      <tr>
+        <th scope="col">Cliente</th>
+        <th scope="col">Documento</th>
+        <th scope="col">Teléfono</th>
+        <th scope="col" class="col-direccion">Dirección</th>
+        <th scope="col">Estado</th>
+        <th scope="col">Acciones</th>
+      </tr>
+    </thead>
+  `;
 
-    card.innerHTML = `
-      <div class="cliente-info">
-        <h2 class="cliente-nombre">${cliente.nombre} ${cliente.apellido || ""}</h2>
-        <p class="cliente-email">${cliente.email || ""}</p>
-        <p class="cliente-telefono">${cliente.telefono || ""}</p>
-        <p class="cliente-direccion">${cliente.direccion || ""}</p>
-      </div>
-      <button class="btn-editar" value="${cliente.id_cliente}">
-        <img src="../../public/icons/content-modified.svg" alt="Editar">
-      </button>
+  const cuerpo = document.createElement("tbody");
+
+  visibles.forEach((cliente) => {
+    const inactivo = Number(cliente.activo) === 0;
+    const nombreCompleto = `${cliente.nombre || ""} ${cliente.apellido || ""}`.trim();
+
+    const fila = document.createElement("tr");
+    fila.className = "cliente-item" + (inactivo ? " cliente-inactivo" : "");
+    fila.id = cliente.id_cliente;
+    fila.innerHTML = `
+      <td class="celda-cliente" data-label="Cliente">
+        <span class="cliente-nombre">${escaparHtml(nombreCompleto)}</span>
+        <span class="cliente-email">${escaparHtml(cliente.email || "Sin correo")}</span>
+      </td>
+      <td class="cliente-documento" data-label="Documento">${escaparHtml(cliente.documento || "—")}</td>
+      <td class="cliente-telefono" data-label="Teléfono">${escaparHtml(cliente.telefono || "—")}</td>
+      <td class="col-direccion" data-label="Dirección">${escaparHtml(cliente.direccion || "—")}</td>
+      <td data-label="Estado">
+        <span class="chip chip-estado ${inactivo ? "chip-inactivo" : "chip-activo"}">
+          <span class="chip-dot" aria-hidden="true"></span>${inactivo ? "Inactivo" : "Activo"}
+        </span>
+      </td>
+      <td class="celda-acciones">
+        <button type="button" class="btn-editar" value="${cliente.id_cliente}" title="${inactivo ? "Abrir ficha para reactivar" : "Editar cliente"}">
+          ${ICONO_LAPIZ}
+          <span>${inactivo ? "Reactivar" : "Editar"}</span>
+        </button>
+      </td>
     `;
 
-    fila.appendChild(card);
+    cuerpo.appendChild(fila);
   });
 
-  obtenerIdCliente();
-}
+  tabla.appendChild(cuerpo);
+  contenedor.appendChild(tabla);
 
-function actualizarClientesCount(cantidad) {
-  const contador = document.getElementById("clientes-count");
-  if (contador) contador.textContent = cantidad;
+  obtenerIdCliente();
 }
 
 function obtenerIdCliente() {
@@ -321,9 +521,9 @@ async function createCliente() {
   const nuevoCliente = obtenerDatosCliente();
 
   // 2) Validación de duplicados
-  const campoDuplicado = await validarExistenciaCliente(nuevoCliente);
-  if (campoDuplicado) {
-    marcarCampoDuplicado(campoDuplicado);
+  const duplicado = await validarExistenciaCliente(nuevoCliente);
+  if (duplicado) {
+    marcarCampoDuplicado(duplicado.campo, '', duplicado.inactivo);
     return;
   }
 
@@ -361,9 +561,9 @@ async function updateCliente() {
   const clienteActualizado = obtenerDatosCliente('mod-');
 
   // 2) Validación de duplicados, excluyendo el propio cliente
-  const campoDuplicado = await validarExistenciaCliente(clienteActualizado, id);
-  if (campoDuplicado) {
-    marcarCampoDuplicado(campoDuplicado, 'mod-');
+  const duplicado = await validarExistenciaCliente(clienteActualizado, id);
+  if (duplicado) {
+    marcarCampoDuplicado(duplicado.campo, 'mod-', duplicado.inactivo);
     return;
   }
 
@@ -385,6 +585,7 @@ async function obtenerClientePorId() {
 
 function rellenarFormulario(cliente) {
   if (!cliente) return;
+  clienteActual = cliente;
   document.getElementById("mod-nombre").value = cliente.nombre || "";
   document.getElementById("mod-apellido").value = cliente.apellido || "";
   document.getElementById("mod-documento").value = cliente.documento || "";
@@ -392,6 +593,19 @@ function rellenarFormulario(cliente) {
   document.getElementById("mod-email").value = cliente.email || "";
   document.getElementById("mod-direccion").value = cliente.direccion || "";
   document.getElementById("mod-codigo_postal").value = cliente.codigo_postal || "";
+  actualizarBotonEstadoCliente();
+}
+
+// El botón cambia entre "Desactivar" (cliente activo) y "Reactivar"
+// (cliente inactivo). No se elimina ningún registro.
+function actualizarBotonEstadoCliente() {
+  const btn = document.getElementById("btn-eliminar");
+  if (!btn || !clienteActual) return;
+
+  const inactivo = Number(clienteActual.activo) === 0;
+  btn.textContent = inactivo ? "Reactivar" : "Desactivar";
+  btn.className = inactivo ? "btn-reactivar" : "btn-desactivar";
+  btn.title = inactivo ? "Reactivar cliente" : "Desactivar cliente";
 }
 
 function initFormSubmitModificar() {
@@ -402,19 +616,134 @@ function initFormSubmitModificar() {
     updateCliente();
   });
 
-  document.getElementById("btn-eliminar")?.addEventListener("click", (e) => {
+  document.getElementById("btn-eliminar")?.addEventListener("click", async (e) => {
     e.preventDefault();
     const params = new URLSearchParams(window.location.search);
     const id = params.get("id");
-    if (id) {
-      window.location.href = `eliminarCliente.html?id=${id}`;
-    } else {
-      alert("No se encontró el cliente para eliminar.");
+
+    if (!id) {
+      alert("No se encontró el cliente.");
+      return;
     }
+    if (!clienteActual) {
+      mostrarError("No se pudo cargar el cliente. Recargá la página e intentá de nuevo.");
+      return;
+    }
+
+    if (Number(clienteActual.activo) === 0) {
+      if (!confirm("¿Querés reactivar este cliente?")) return;
+
+      try {
+        await window.api.reactivarCliente(id);
+        // Se queda en la pantalla para no perder los cambios sin guardar
+        clienteActual.activo = 1;
+        actualizarBotonEstadoCliente();
+        mostrarAviso("Cliente reactivado. Ya aparece en el listado y en los proyectos nuevos.");
+      } catch (error) {
+        console.error("Error al reactivar cliente:", error);
+        mostrarError("No se pudo reactivar el cliente. Intentá de nuevo.");
+      }
+      return;
+    }
+
+    window.location.href = `eliminarCliente.html?id=${id}`;
   });
 }
 
-// ---------- CLIENTE: Eliminar ----------
+// ---------- CLIENTE: Desactivar / Reactivar ----------
+
+async function initDesactivarCliente() {
+  const params = new URLSearchParams(window.location.search);
+  const id = params.get("id");
+
+  const titulo = document.getElementById("eliminar-titulo");
+  const detalle = document.getElementById("eliminar-detalle");
+  const errorBox = document.getElementById("eliminar-error");
+  const form = document.getElementById("form-eliminar-cliente");
+  const btnConfirmar = document.getElementById("btn-confirmar");
+
+  const mostrarErrorPagina = (mensaje) => {
+    if (!errorBox) return;
+    errorBox.textContent = mensaje;
+    errorBox.classList.add("visible");
+  };
+
+  document.getElementById("btn-cancelar")?.addEventListener("click", () => {
+    window.history.back();
+  });
+
+  if (!id) {
+    if (titulo) titulo.textContent = "No se encontró el cliente";
+    mostrarErrorPagina("Falta el identificador del cliente en la URL.");
+    if (btnConfirmar) btnConfirmar.disabled = true;
+    return;
+  }
+
+  try {
+    const [cliente, dependencias] = await Promise.all([
+      getClienteById(id),
+      window.api.getClienteDependencias(id).catch((error) => {
+        console.error("Error al obtener dependencias del cliente:", error);
+        return null;
+      })
+    ]);
+
+    if (!cliente) {
+      mostrarErrorPagina("No se encontró el cliente.");
+      if (btnConfirmar) btnConfirmar.disabled = true;
+      return;
+    }
+
+    if (Number(cliente.activo) === 0) {
+      if (titulo) {
+        titulo.textContent = `El cliente ${cliente.nombre} ${cliente.apellido || ""} ya está inactivo`;
+      }
+      if (detalle) detalle.textContent = "";
+      if (btnConfirmar) btnConfirmar.disabled = true;
+      return;
+    }
+
+    if (titulo) {
+      titulo.textContent = `¿Desea desactivar a ${cliente.nombre} ${cliente.apellido || ""}?`;
+    }
+
+    if (detalle) {
+      let texto = "Dejará de aparecer en el listado y en los proyectos nuevos. Podés reactivarlo cuando quieras.";
+      if (dependencias) {
+        const partes = [];
+        if (dependencias.proyectos > 0) {
+          partes.push(`${dependencias.proyectos} proyecto${dependencias.proyectos === 1 ? "" : "s"}`);
+        }
+        if (dependencias.facturas > 0) {
+          partes.push(`${dependencias.facturas} factura${dependencias.facturas === 1 ? "" : "s"}`);
+        }
+        texto += partes.length > 0
+          ? ` Conserva ${partes.join(" y ")} asociados y todo su historial.`
+          : " No tiene proyectos ni facturas asociados.";
+      }
+      detalle.textContent = texto;
+    }
+  } catch (error) {
+    console.error("Error al preparar la desactivación:", error);
+    mostrarErrorPagina("No se pudo cargar el cliente.");
+    if (btnConfirmar) btnConfirmar.disabled = true;
+    return;
+  }
+
+  form?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (btnConfirmar) btnConfirmar.disabled = true;
+
+    try {
+      await window.api.desactivarCliente(id);
+      window.location.href = "cliente.html";
+    } catch (error) {
+      console.error("Error al desactivar cliente:", error);
+      mostrarErrorPagina("No se pudo desactivar el cliente. Intentá de nuevo.");
+      if (btnConfirmar) btnConfirmar.disabled = false;
+    }
+  });
+}
 
 // ---------------------------- INICIALIZACIÓN ----------------------------
 
@@ -422,6 +751,22 @@ document.addEventListener("DOMContentLoaded", async () => {
   const pathname = window.location.pathname;
 
   if (pathname.includes("cliente.html")) {
+    const buscador = document.getElementById("buscar-cliente");
+
+    const alCambiarBusqueda = () => {
+      actualizarBotonLimpiar();
+      cargarClientes();
+    };
+
+    buscador?.addEventListener("input", alCambiarBusqueda);
+    buscador?.addEventListener("search", alCambiarBusqueda);
+
+    document.getElementById("limpiar-busqueda")?.addEventListener("click", limpiarBusquedaClientes);
+
+    document.getElementById("mostrar-inactivos")?.addEventListener("change", () => {
+      cargarClientes();
+    });
+
     await cargarClientes();
     console.log("En cliente.html");
   }
@@ -441,24 +786,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   if (pathname.includes("eliminarCliente.html")) {
-    const params = new URLSearchParams(window.location.search);
-    const id = params.get("id");
-
-    document.getElementById("btn-cancelar")?.addEventListener("click", () => {
-      window.history.back();
-    });
-
-    const form = document.getElementById("form-eliminar-cliente");
-    form?.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      try {
-        await window.api.deleteCliente(id);
-        console.log("Cliente eliminado correctamente");
-        window.location.href = "cliente.html";
-      } catch (error) {
-        console.error("Error al eliminar cliente:", error);
-        alert("No se pudo eliminar el cliente.");
-      }
-    });
+    await initDesactivarCliente();
   }
 });

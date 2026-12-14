@@ -57,18 +57,26 @@ async function getEmpleados() {
 
 // ---------- Funciones de soporte ----------
 
-async function cargarClientes() {
+async function cargarClientes(idSeleccionado = null) {
   const select = document.getElementById("cliente") || document.getElementById("mod-cliente");
   if (!select) return;
 
   try {
     const clientes = await getClientes();
+    const idActual = Number(idSeleccionado);
+    // Solo clientes activos; se conserva el actual aunque esté inactivo
+    // para no perder la selección al modificar un proyecto existente.
+    const visibles = clientes.filter(
+      cli => Number(cli.activo) !== 0 || Number(cli.id_cliente) === idActual
+    );
+
     select.innerHTML = "<option value=''>Seleccione un cliente</option>";
 
-    clientes.forEach(cli => {
+    visibles.forEach(cli => {
+      const inactivo = Number(cli.activo) === 0;
       const opt = document.createElement("option");
       opt.value = cli.id_cliente;
-      opt.textContent = `${cli.nombre} ${cli.apellido || ""}`;
+      opt.textContent = `${cli.nombre} ${cli.apellido || ""}${inactivo ? " (inactivo)" : ""}`;
       select.appendChild(opt);
     });
   } catch (error) {
@@ -309,8 +317,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   if (pathname.includes("modificarProyecto.html")) {
-    await cargarClientes();
     const proyecto = await obtenerProyectoPorId();
+    await cargarClientes(proyecto?.id_cliente || null);
     if (proyecto) {
       rellenarFormularioProyecto(proyecto);
       const idsAsignados = (proyecto.empleados || []).map((e) => e.id_empleado);

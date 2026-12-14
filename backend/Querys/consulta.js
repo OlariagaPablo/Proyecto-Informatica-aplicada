@@ -63,24 +63,75 @@ export async function initDatabase(electronApp = app) {
 
   console.log('Usando base de datos en:', dbPath);
 
-  db = new sqlite3.Database(dbPath, (err) => {
-    if (err) {
-      console.error('Error al conectar a la base:', err.message);
-    } else {
+  db = await new Promise((resolve, reject) => {
+    const connection = new sqlite3.Database(dbPath, (err) => {
+      if (err) {
+        console.error('Error al conectar a la base:', err.message);
+        reject(err);
+        return;
+      }
+
       console.log('Conexión exitosa a Paneles.db');
-      db.run('PRAGMA foreign_keys = ON');
-      // Producto único por nombre + tipo + proveedor. Los productos sin proveedor
-      // (proveedor eliminado) no cuentan como duplicados entre sí, así borrar
-      // varios proveedores nunca falla. IF NOT EXISTS: sirve para bases nuevas y ya instaladas.
-      db.run(
-        `CREATE UNIQUE INDEX IF NOT EXISTS ux_producto_nombre_tipo_proveedor
-         ON Producto (LOWER(TRIM(nombre)), id_tipo, id_proveedor)`,
-        (e) => { if (e) console.error('No se pudo crear el índice único de Producto:', e.message); }
-      );
-    }
+      connection.run('PRAGMA foreign_keys = ON', (pragmaErr) => {
+        if (pragmaErr) {
+          reject(pragmaErr);
+          return;
+        }
+
+        // Producto único por nombre + tipo + proveedor. Los productos sin proveedor
+        // (proveedor eliminado) no cuentan como duplicados entre sí, así borrar
+        // varios proveedores nunca falla. IF NOT EXISTS: sirve para bases nuevas y ya instaladas.
+        connection.run(
+          `CREATE UNIQUE INDEX IF NOT EXISTS ux_producto_nombre_tipo_proveedor
+           ON Producto (LOWER(TRIM(nombre)), id_tipo, id_proveedor)`,
+          (indexErr) => {
+            if (indexErr) {
+              console.error('No se pudo crear el índice único de Producto:', indexErr.message);
+            }
+            resolve(connection);
+          }
+        );
+      });
+    });
+    connection.on('error', (connectionErr) => {
+      console.error('Error en la conexión a la base:', connectionErr.message);
+    });
   });
 
+  await migrarClienteActivo(db);
+
   return db;
+}
+
+// Migración idempotente: agrega Cliente.activo a bases creadas antes de
+// implementar la baja por desactivación. No borra ni reinicia nada.
+function migrarClienteActivo(database) {
+  return new Promise((resolve, reject) => {
+    database.all('PRAGMA table_info(Cliente)', (err, columnas) => {
+      if (err) {
+        reject(err);
+        return;
+      }
+
+      const yaExiste = (columnas || []).some((columna) => columna.name === 'activo');
+      if (yaExiste) {
+        resolve();
+        return;
+      }
+
+      database.run(
+        'ALTER TABLE Cliente ADD COLUMN activo INTEGER NOT NULL DEFAULT 1',
+        (alterErr) => {
+          if (alterErr) {
+            reject(alterErr);
+            return;
+          }
+          console.log('Migración aplicada: columna Cliente.activo agregada.');
+          resolve();
+        }
+      );
+    });
+  });
 }
 
 function getDbOrThrow() {
@@ -429,16 +480,69 @@ export const updateCliente = (id, data) => {
   });
 };
 
-export const eliminarCliente = (id) => {
+// Cuenta las dependencias de un cliente para mostrar el impacto de
+// desactivarlo. Un proyecto se considera dependencia siempre: el modelo
+// actual no distingue proyectos activos de finalizados. Las facturas se
+// cuentan por su id_cliente cuando la columna existe (esquemas viejos) o
+// por el proyecto asociado (esquema 3FN sin id_cliente).
+export const getClienteDependencias = (id) => {
   return new Promise((resolve, reject) => {
     const database = getDbOrThrow();
-    database.run('DELETE FROM Cliente WHERE id_cliente = ?', id, function(err) {
-      if (err) {
-        reject(err);
-      } else {
-        resolve({ changes: this.changes });
+    database.all('PRAGMA table_info(Facturacion)', (pragmaErr, columnas) => {
+      if (pragmaErr) {
+        reject(pragmaErr);
+        return;
       }
+
+      const facturaTieneCliente = (columnas || []).some((c) => c.name === 'id_cliente');
+      const consultaFacturas = facturaTieneCliente
+        ? `SELECT COUNT(DISTINCT F.id_facturacion)
+             FROM Facturacion F
+             LEFT JOIN Proyecto P ON F.id_proyecto = P.id_proyecto
+            WHERE F.id_cliente = ? OR P.id_cliente = ?`
+        : `SELECT COUNT(*)
+             FROM Facturacion F
+             INNER JOIN Proyecto P ON F.id_proyecto = P.id_proyecto
+            WHERE P.id_cliente = ?`;
+
+      const params = facturaTieneCliente ? [id, id, id] : [id, id];
+
+      database.get(
+        `SELECT
+           (SELECT COUNT(*) FROM Proyecto WHERE id_cliente = ?) AS proyectos,
+           (${consultaFacturas}) AS facturas`,
+        params,
+        (err, row) => {
+          if (err) {
+            reject(err);
+          } else {
+            resolve({
+              proyectos: row?.proyectos || 0,
+              facturas: row?.facturas || 0
+            });
+          }
+        }
+      );
     });
+  });
+};
+
+// Baja lógica: el cliente deja de listarse y de ofrecerse para proyectos
+// nuevos, pero conserva historial y relaciones.
+export const setClienteActivo = (id, activo) => {
+  return new Promise((resolve, reject) => {
+    const database = getDbOrThrow();
+    database.run(
+      'UPDATE Cliente SET activo = ? WHERE id_cliente = ?',
+      [activo ? 1 : 0, id],
+      function (err) {
+        if (err) {
+          reject(err);
+        } else {
+          resolve({ changes: this.changes });
+        }
+      }
+    );
   });
 };
 
