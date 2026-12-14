@@ -313,6 +313,19 @@ body.body-formulario .clientes-container {
   color: var(--pv-texto);
 }
 
+.proveedor-productos {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #6a2a8f;
+}
+
+.proveedor-productos-vacio {
+  font-weight: 500;
+  color: var(--pv-texto-tenue);
+}
+
 .celda-contacto {
   min-width: 170px;
 }
@@ -667,6 +680,37 @@ body.body-formulario .clientes-container {
   color: var(--pv-texto-suave);
 }
 
+.eliminar-modal .eliminar-detalle[hidden] {
+  display: none;
+}
+
+.eliminar-aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 26px;
+  padding: 13px 15px;
+  border: 1px solid #f0d7d9;
+  border-radius: 12px;
+  background: #fdf5f5;
+  color: #8d222c;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.eliminar-aviso::before {
+  content: "⚠";
+  flex: none;
+  font-size: 1.05em;
+  line-height: 1.4;
+}
+
+.eliminar-aviso[hidden] {
+  display: none;
+}
+
 .eliminar-botones {
   display: flex;
   justify-content: center;
@@ -692,6 +736,16 @@ body.body-formulario .clientes-container {
 
 .btn-eliminar:hover {
   background: #94201a;
+}
+
+.btn-eliminar:disabled {
+  background: #dcb5b2;
+  color: #fff5f4;
+  cursor: not-allowed;
+}
+
+.btn-eliminar:disabled:hover {
+  background: #dcb5b2;
 }
 
 /* Foco accesible */

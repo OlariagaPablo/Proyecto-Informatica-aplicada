@@ -34,18 +34,8 @@ async function getProveedorById(id) {
 }
 
 async function deleteProveedor(id) {
-  if (!id) {
-    console.error("ID de proveedor no proporcionado en la URL");
-    return;
-  }
-
-  try {
-    await window.proveedorAPI.deleteProveedor(id);
-    console.log("Proveedor eliminado correctamente.");
-    window.location.href = "proveedor.html";
-  } catch (error) {
-    console.error("Error al eliminar proveedor:", error);
-  }
+  if (!id) throw new Error("No se encontró el ID del proveedor en la URL.");
+  return await window.proveedorAPI.deleteProveedor(id);
 }
 
 
@@ -197,6 +187,16 @@ function crearFilaProveedor(proveedor) {
     ? lineasContacto.join("")
     : '<span class="contacto-linea contacto-vacio">Sin contacto</span>';
 
+  const productos = Number(proveedor?.productos_count) || 0;
+  const textoProductos = productos === 0
+    ? "Sin productos"
+    : productos === 1
+      ? "1 producto"
+      : `${productos} productos`;
+  const claseProductos = productos > 0
+    ? "proveedor-productos"
+    : "proveedor-productos proveedor-productos-vacio";
+
   const fila = document.createElement("tr");
   fila.className = "fila-proveedor";
   fila.id = `proveedor-${proveedor.id_proveedor}`;
@@ -204,6 +204,7 @@ function crearFilaProveedor(proveedor) {
   fila.innerHTML = `
     <td class="celda-proveedor" data-label="Proveedor">
       <span class="proveedor-nombre">${escaparHtmlProveedor(proveedor.nombre || "Sin nombre")}</span>
+      <span class="${claseProductos}">${escaparHtmlProveedor(textoProductos)}</span>
     </td>
     <td class="celda-contacto" data-label="Contacto">
       <span class="contacto-contenido">${contacto}</span>
@@ -521,32 +522,86 @@ function rellenarFormulario(proveedor) {
 
 // ---------- Eliminar Proveedor ----------
 
+// Electron prefija los errores del proceso principal: se deja solo el mensaje real.
+function mensajeErrorProveedor(error) {
+  const bruto = (error?.message || "").trim();
+  if (!bruto) return "No se pudo eliminar el proveedor. Intentá de nuevo.";
+  return bruto
+    .replace(/^Error invoking remote method '[^']+':\s*/i, "")
+    .replace(/^Error:\s*/i, "");
+}
+
 function initEliminarProveedor() {
   const params = new URLSearchParams(window.location.search);
   const id = params.get("id");
 
+  const titulo = document.getElementById("eliminar-titulo");
+  const detalle = document.getElementById("eliminar-detalle");
+  const aviso = document.getElementById("eliminar-aviso");
   const btnCancelar = document.getElementById("cancelar-eliminar");
   const btnConfirmar = document.getElementById("confirmar-eliminar");
+
+  const bloquear = (mensaje) => {
+    if (titulo) titulo.textContent = "No se puede eliminar este proveedor";
+    detalle?.setAttribute("hidden", "");
+    if (aviso) {
+      aviso.textContent = mensaje;
+      aviso.hidden = false;
+    }
+    if (btnConfirmar) btnConfirmar.disabled = true;
+  };
 
   // Cancelar
   btnCancelar?.addEventListener("click", () => {
     window.history.back();
   });
 
-  // Confirmar eliminación
-  btnConfirmar?.addEventListener("click", async () => {
+  // Confirmar queda deshabilitado hasta comprobar que no haya productos.
+  if (btnConfirmar) btnConfirmar.disabled = true;
+
+  const comprobarProveedor = async () => {
     if (!id) {
-      console.error("No se encontró el ID del proveedor en la URL.");
+      bloquear("No se encontró el proveedor en la URL. Volvé al listado e intentá de nuevo.");
       return;
     }
 
     try {
+      const proveedor = await getProveedorById(id);
+      if (!proveedor) {
+        bloquear("No se encontró el proveedor. Puede que ya se haya eliminado.");
+        return;
+      }
+
+      const productos = Number(proveedor.productos_count) || 0;
+      if (productos > 0) {
+        const sustantivo = productos === 1 ? "producto asociado" : "productos asociados";
+        bloquear(`Tiene ${productos} ${sustantivo}. Para conservar la trazabilidad de quién provee cada producto, reasigná los productos a otro proveedor antes de dar de baja este registro.`);
+        return;
+      }
+
+      if (btnConfirmar) btnConfirmar.disabled = false;
+    } catch (error) {
+      console.error("Error al comprobar los productos del proveedor:", error);
+      bloquear(mensajeErrorProveedor(error));
+    }
+  };
+
+  // Confirmar eliminación
+  btnConfirmar?.addEventListener("click", async () => {
+    if (!id) return;
+
+    if (btnConfirmar) btnConfirmar.disabled = true;
+
+    try {
       await deleteProveedor(id);
-      console.log("Proveedor eliminado correctamente.");
+      window.location.href = "proveedor.html";
     } catch (error) {
       console.error("Error al eliminar proveedor:", error);
+      bloquear(mensajeErrorProveedor(error));
     }
   });
+
+  comprobarProveedor();
 }
 
 
