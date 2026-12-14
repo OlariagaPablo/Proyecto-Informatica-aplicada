@@ -7,7 +7,7 @@ Guía de trabajo para agentes (OpenCode) en este repositorio.
 - Aplicación de escritorio **Electron + Node.js (ESM)** con **SQLite**.
 - Proceso principal: `src/main.js`. API al render: `src/preload.js` (`contextBridge`).
 - Consultas y acceso a la base: `backend/Querys/consulta.js`.
-- Esquema: `backend/db/DB_Paneles.sql`; la base real vive en `backend/db/DB_Paneles.db`.
+- Esquema: `backend/db/DB_Paneles.sql`; la base real vive en `backend/db/Paneles.db`.
 - Pantallas por módulo en `src/pages/<modulo>/` (`html`, `style.css`, `script.js`).
 - Idioma de la interfaz, los mensajes y los commits: **español**.
 
@@ -57,7 +57,7 @@ El slug va en minúsculas, sin acentos y con guiones: `feat/validacion-email-cli
 - Verificar antes de commitear:
   - `node --check` en los `.js` modificados.
   - `git diff --check` (sin espacios sobrantes).
-  - Que no se cuele la base binaria (`backend/db/DB_Paneles.db`), `node_modules/` ni `out/`.
+  - Que no se cuele la base binaria (`backend/db/Paneles.db`), `node_modules/` ni `out/`.
 
 ### 4. Entrega: push + PR
 
@@ -76,7 +76,7 @@ Al terminar un cambio (implementado y probado):
 
 - `node --check` en todo `.js` tocado.
 - Si se toca UI: probar en Electron con `node_modules\.bin\electron.cmd` y verificar que no haya desbordes horizontales en 1400, 900, 720, 480 y 360 px.
-- Si se toca la base: probar sobre una **copia** de `backend/db/DB_Paneles.db`, nunca sobre la real.
+- Si se toca la base: probar sobre una **copia** de `backend/db/Paneles.db`, nunca sobre la real.
 - Si se tocan formularios compartidos, revisar que las demás pantallas que usan el mismo `style.css` no se rompan.
 
 ## Convenciones de código
