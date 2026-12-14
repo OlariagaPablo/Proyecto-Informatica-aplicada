@@ -78,19 +78,9 @@ export async function initDatabase(electronApp = app) {
           return;
         }
 
-        // Producto único por nombre + tipo + proveedor. Los productos sin proveedor
-        // (proveedor eliminado) no cuentan como duplicados entre sí, así borrar
-        // varios proveedores nunca falla. IF NOT EXISTS: sirve para bases nuevas y ya instaladas.
-        connection.run(
-          `CREATE UNIQUE INDEX IF NOT EXISTS ux_producto_nombre_tipo_proveedor
-           ON Producto (LOWER(TRIM(nombre)), id_tipo, id_proveedor)`,
-          (indexErr) => {
-            if (indexErr) {
-              console.error('No se pudo crear el índice único de Producto:', indexErr.message);
-            }
-            resolve(connection);
-          }
-        );
+        // El índice único de Producto se asegura en las migraciones, después
+        // de garantizar la columna activo (ver migrarIndiceProductoActivo).
+        resolve(connection);
       });
     });
     connection.on('error', (connectionErr) => {
@@ -100,6 +90,8 @@ export async function initDatabase(electronApp = app) {
 
   await migrarClienteActivo(db);
   await migrarProyectoActivo(db);
+  await migrarProductoActivo(db);
+  await migrarIndiceProductoActivo(db);
 
   return db;
 }
@@ -164,6 +156,97 @@ function migrarProyectoActivo(database) {
         }
       );
     });
+  });
+}
+
+// Migración idempotente: agrega Producto.activo a bases creadas antes de
+// implementar la baja lógica de productos. Los productos existentes quedan
+// activos. No borra ni reinicia nada.
+function migrarProductoActivo(database) {
+  return new Promise((resolve, reject) => {
+    database.all('PRAGMA table_info(Producto)', (err, columnas) => {
+      if (err) {
+        reject(err);
+        return;
+      }
+
+      const yaExiste = (columnas || []).some((columna) => columna.name === 'activo');
+      if (yaExiste) {
+        resolve();
+        return;
+      }
+
+      database.run(
+        'ALTER TABLE Producto ADD COLUMN activo INTEGER NOT NULL DEFAULT 1',
+        (alterErr) => {
+          if (alterErr) {
+            reject(alterErr);
+            return;
+          }
+          console.log('Migración aplicada: columna Producto.activo agregada.');
+          resolve();
+        }
+      );
+    });
+  });
+}
+
+// Migración idempotente: el índice único de Producto debe aplicar solo a los
+// activos, para poder crear un producto con el mismo nombre + tipo + proveedor
+// de uno eliminado. Solo recrea el índice; no toca ninguna fila.
+function migrarIndiceProductoActivo(database) {
+  return new Promise((resolve, reject) => {
+    database.get(
+      "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'ux_producto_nombre_tipo_proveedor'",
+      (err, fila) => {
+        if (err) {
+          reject(err);
+          return;
+        }
+
+        const sql = String((fila && fila.sql) || '');
+        const esParcial = /where\s+activo\s*=\s*1/i.test(sql);
+        if (fila && esParcial) {
+          resolve();
+          return;
+        }
+
+        database.run('BEGIN TRANSACTION', (beginErr) => {
+          if (beginErr) {
+            reject(beginErr);
+            return;
+          }
+
+          database.run('DROP INDEX IF EXISTS ux_producto_nombre_tipo_proveedor', (dropErr) => {
+            if (dropErr) {
+              database.run('ROLLBACK', () => reject(dropErr));
+              return;
+            }
+
+            database.run(
+              `CREATE UNIQUE INDEX ux_producto_nombre_tipo_proveedor
+               ON Producto (LOWER(TRIM(nombre)), id_tipo, id_proveedor)
+               WHERE activo = 1`,
+              (indexErr) => {
+                if (indexErr) {
+                  database.run('ROLLBACK', () => reject(indexErr));
+                  return;
+                }
+
+                database.run('COMMIT', (commitErr) => {
+                  if (commitErr) {
+                    reject(commitErr);
+                    return;
+                  }
+                  console.log('Migración aplicada: índice único de Producto limitado a activos.');
+                  resolve();
+                });
+              }
+            );
+          });
+        });
+      }
+    );
   });
 }
 
@@ -666,7 +749,9 @@ export const eliminarProveedor = (id) => {
 // ===  FUNCIONES DE INVENTARIO  ========
 // ======================================
 
-export const getInventario = () => {
+// Lista inventario por estado. activo = 1 son los vigentes; activo = 0 los
+// que están en el apartado de eliminados y se pueden restaurar.
+const listarProductos = (activo) => {
   return new Promise((resolve, reject) => {
     const database = getDbOrThrow();
     database.all(
@@ -678,7 +763,9 @@ export const getInventario = () => {
       JOIN TipoProducto TP
           ON P.id_tipo = TP.id_tipo
       LEFT JOIN Proveedor Pr
-          ON P.id_proveedor = Pr.id_proveedor`,
+          ON P.id_proveedor = Pr.id_proveedor
+      WHERE P.activo = ?`,
+      [activo],
        (err, rows) => {
       if (err) {
         reject(err);
@@ -688,6 +775,10 @@ export const getInventario = () => {
     });
   });
 };
+
+export const getInventario = () => listarProductos(1);
+
+export const getProductosEliminados = () => listarProductos(0);
 
 const errorProducto = (err) =>
   /UNIQUE constraint failed/i.test(err.message)
@@ -763,12 +854,30 @@ export const updateProducto = (id, data) => {
   });
 };
 
+// Baja lógica: el producto pasa a Eliminados conservando su id, su stock,
+// sus asignaciones a proyectos y las referencias de ItemFactura.
 export const eliminarProducto = (id) => {
   return new Promise((resolve, reject) => {
     const database = getDbOrThrow();
-    database.run('DELETE FROM Producto WHERE id_producto = ?', id, function(err) {
+    database.run('UPDATE Producto SET activo = 0 WHERE id_producto = ?', id, function(err) {
       if (err) {
         reject(err);
+      } else {
+        resolve({ changes: this.changes });
+      }
+    });
+  });
+};
+
+// Restaura la misma fila (mismo id_producto). Si ya hay un producto activo
+// con el mismo nombre + tipo + proveedor, el índice parcial lo rechaza y se
+// devuelve el mensaje amigable de duplicado.
+export const reactivarProducto = (id) => {
+  return new Promise((resolve, reject) => {
+    const database = getDbOrThrow();
+    database.run('UPDATE Producto SET activo = 1 WHERE id_producto = ? AND activo = 0', id, function(err) {
+      if (err) {
+        reject(errorProducto(err));
       } else {
         resolve({ changes: this.changes });
       }
@@ -1005,8 +1114,9 @@ export const asignarProductoProyecto = (id_proyecto, id_producto, cantidad) =>
       );
       const diferencia = cant - (fila ? fila.cantidad : 0); // lo que hay que descontar
 
-      const prod = await dbGet(database, 'SELECT stock FROM Producto WHERE id_producto = ?', [id_producto]);
+      const prod = await dbGet(database, 'SELECT stock, activo FROM Producto WHERE id_producto = ?', [id_producto]);
       if (!prod) throw new Error('Producto inexistente');
+      if (Number(prod.activo) === 0) throw new Error('El producto está eliminado y no se puede asignar.');
       if (diferencia > prod.stock) throw new Error('Stock insuficiente');
 
       await dbRun(
@@ -1093,7 +1203,7 @@ export const getPanelesDeProyecto = (id_proyecto) => {
           END AS potencia_panel_w
        FROM Producto_Proyecto PP
        INNER JOIN Producto P ON PP.id_producto = P.id_producto
-       WHERE PP.id_proyecto = ? AND P.id_tipo = 1`,
+       WHERE PP.id_proyecto = ? AND P.id_tipo = 1 AND P.activo = 1`,
       [id_proyecto],
       (err, row) => {
         if (err) reject(err);
@@ -1407,7 +1517,7 @@ export const crearItemsDesdeProyecto = (id_facturacion, id_proyecto) => {
       `SELECT PP.id_producto, PP.cantidad, P.nombre, P.precio
        FROM Producto_Proyecto PP
        INNER JOIN Producto P ON PP.id_producto = P.id_producto
-       WHERE PP.id_proyecto = ?`,
+       WHERE PP.id_proyecto = ? AND P.activo = 1`,
       [id_proyecto],
       (err, productos) => {
         if (err) return reject(err);
