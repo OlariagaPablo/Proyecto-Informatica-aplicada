@@ -54,8 +54,8 @@ Este proyecto es una aplicación de escritorio desarrollada con Electron y Node.
 
 ## Base de datos
 
-- El proyecto utiliza SQLite. El archivo de la base de datos se encuentra en `backend/db/DB_Paneles.db`.
-- El script de creación de tablas está en `DB_Paneles.sql`.
+- El proyecto utiliza SQLite. El archivo de la base de datos se encuentra en `backend/db/Paneles.db`.
+- El script de creación de tablas está en `backend/db/DB_Paneles.sql`.
 
 ## Documentación
 
