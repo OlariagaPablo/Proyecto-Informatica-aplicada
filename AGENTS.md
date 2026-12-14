@@ -92,4 +92,4 @@ Al terminar un cambio (implementado y probado):
 
 - El esquema está en `backend/db/DB_Paneles.sql`; las migraciones se aplican al iniciar en `initDatabase()`.
 - Las migraciones deben ser idempotentes (`IF NOT EXISTS`, chequeo de columnas) y no destructivas.
-- Las bajas de clientes y proyectos son lógicas (`activo = 0`), nunca borrado físico.
+- Las bajas de clientes, proyectos y productos son lógicas (`activo = 0`), nunca borrado físico.
