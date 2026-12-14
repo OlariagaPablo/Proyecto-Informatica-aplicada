@@ -21,12 +21,7 @@ document.getElementById("btn-cancelar")?.addEventListener("click", () => {
 // ---------- Funciones Backend ----------
 
 async function getProveedores() {
-  try {
-    return await window.proveedorAPI.getProveedores();
-  } catch (error) {
-    console.error("Error al obtener proveedores:", error);
-    return [];
-  }
+  return await window.proveedorAPI.getProveedores();
 }
 
 async function getProveedorById(id) {
@@ -56,16 +51,6 @@ async function deleteProveedor(id) {
 
 // ---------- Funciones de soporte UI ----------
 
-function obtenerIdProveedor() {
-  const btn = document.querySelectorAll(".btn-editar");
-  btn.forEach(boton => {
-    boton.addEventListener("click", (e) => {
-      const id = e.currentTarget.value;
-      window.location.href = `modificarProveedor.html?id=${id}`;
-    });
-  });
-}
-
 async function obtenerProveedorPorId() {
   try {
     const params = new URLSearchParams(window.location.search);
@@ -79,48 +64,247 @@ async function obtenerProveedorPorId() {
   }
 }
 
-function actualizarProveedoresCount(cantidad) {
-  const contador = document.getElementById("proveedores-count");
-  if (contador) contador.textContent = cantidad;
+// ---------- PROVEEDORES: Listado ----------
+
+const contenedorProveedores = document.getElementById("contenedor");
+const esListadoProveedores = !!contenedorProveedores && !!document.getElementById("proveedores-total");
+const inputBusquedaProveedores = document.getElementById("buscar-proveedor");
+const btnLimpiarProveedores = document.getElementById("limpiar-busqueda");
+const totalProveedores = document.getElementById("proveedores-total");
+const etiquetaProveedores = document.getElementById("etiqueta-proveedores");
+const contadorProveedores = document.getElementById("contador-listado");
+const errorProveedores = document.getElementById("error-msg");
+
+const ICONO_LAPIZ_PROVEEDOR = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M12 20h9"></path>
+  <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+</svg>`;
+
+const ICONO_ELIMINAR_PROVEEDOR = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M3 6h18"></path>
+  <path d="M8 6V4h8v2"></path>
+  <path d="m19 6-1 14H6L5 6"></path>
+  <path d="M10 11v5"></path>
+  <path d="M14 11v5"></path>
+</svg>`;
+
+const ICONO_CAMION = `<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"></path>
+  <path d="M15 18H9"></path>
+  <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"></path>
+  <circle cx="17" cy="18" r="2"></circle>
+  <circle cx="7" cy="18" r="2"></circle>
+</svg>`;
+
+// Normaliza para buscar sin distinguir mayúsculas ni acentos
+function normalizarTextoProveedor(valor) {
+  return String(valor ?? "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
 }
 
-async function cargarProveedores() {
-  const contenedor = document.getElementById("contenedor");
-  if (!contenedor) return;
+function escaparHtmlProveedor(valor) {
+  return String(valor ?? "").replace(/[&<>"']/g, (caracter) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[caracter]));
+}
 
-  const proveedores = await getProveedores();
-  actualizarProveedoresCount(proveedores.length);
-  contenedor.innerHTML = "";
+function coincideBusquedaProveedor(proveedor, termino) {
+  if (!termino) return true;
+  return [
+    proveedor?.nombre,
+    proveedor?.email,
+    proveedor?.telefono,
+    proveedor?.direccion,
+    proveedor?.codigo_postal
+  ].some((campo) => normalizarTextoProveedor(campo).includes(termino));
+}
 
-  let fila;
+function mostrarErrorProveedores(mensaje) {
+  if (!errorProveedores) return;
+  if (!mensaje) {
+    errorProveedores.textContent = "";
+    errorProveedores.style.display = "none";
+    return;
+  }
+  errorProveedores.textContent = mensaje;
+  errorProveedores.style.display = "flex";
+}
 
-  proveedores.forEach((proveedor, index) => {
-    if (index % 2 === 0) {
-      fila = document.createElement("div");
-      fila.className = "clientes-fila";
-      contenedor.appendChild(fila);
-    }
+function actualizarBotonLimpiarProveedores() {
+  if (btnLimpiarProveedores) btnLimpiarProveedores.hidden = !(inputBusquedaProveedores?.value || "").trim();
+}
 
-    const card = document.createElement("div");
-    card.className = "cliente-item";
-    card.id = proveedor.id_proveedor;
+function limpiarBusquedaProveedores() {
+  if (!inputBusquedaProveedores) return;
+  inputBusquedaProveedores.value = "";
+  inputBusquedaProveedores.focus();
+  actualizarBotonLimpiarProveedores();
+  cargarProveedores();
+}
 
-    card.innerHTML = `
-      <div class="cliente-info">
-        <h2 class="cliente-nombre">${proveedor.nombre || ""}</h2>
-        <p class="cliente-email">${proveedor.email || ""}</p>
-        <p class="cliente-telefono">${proveedor.telefono || ""}</p>
-        <p class="cliente-direccion">${proveedor.direccion || ""}</p>
-      </div>
-      <button class="btn-editar" id="btn-editar" value="${proveedor.id_proveedor}">
-        <img src="../../public/icons/content-modified.svg" alt="Editar">
+function actualizarResumenProveedores({ total, visibles }) {
+  const sustantivo = total === 1 ? "proveedor" : "proveedores";
+  if (totalProveedores) totalProveedores.textContent = total;
+  if (etiquetaProveedores) etiquetaProveedores.textContent = sustantivo;
+  if (contadorProveedores) {
+    contadorProveedores.textContent = `Mostrando ${visibles} de ${total} ${sustantivo}`;
+  }
+}
+
+function crearEstadoVacioProveedores({ hayProveedores, conFiltro }) {
+  const caja = document.createElement("div");
+  caja.className = "estado-vacio";
+  caja.innerHTML = `<div class="estado-vacio-icono">${ICONO_CAMION}</div>`;
+
+  const encabezado = document.createElement("h2");
+  const texto = document.createElement("p");
+  const boton = document.createElement("button");
+  boton.type = "button";
+
+  if (!hayProveedores) {
+    encabezado.textContent = "Todavía no hay proveedores";
+    texto.textContent = "Cargá el primer proveedor para poder asignarlo a los productos.";
+    boton.className = "btn-agregar";
+    boton.textContent = "Nuevo proveedor";
+    boton.addEventListener("click", () => {
+      window.location.href = "agregarProveedor.html";
+    });
+  } else {
+    encabezado.textContent = "No se encontraron proveedores";
+    texto.textContent = "Probá con otro nombre, correo, teléfono, dirección o código postal.";
+    boton.className = "btn-secundario";
+    boton.textContent = "Limpiar filtros";
+    boton.addEventListener("click", limpiarBusquedaProveedores);
+  }
+
+  caja.append(encabezado, texto, boton);
+  return caja;
+}
+
+function crearFilaProveedor(proveedor) {
+  const lineasContacto = [
+    proveedor?.email ? `<span class="contacto-linea">${escaparHtmlProveedor(proveedor.email)}</span>` : "",
+    proveedor?.telefono ? `<span class="contacto-linea">${escaparHtmlProveedor(proveedor.telefono)}</span>` : ""
+  ].filter(Boolean);
+
+  const contacto = lineasContacto.length
+    ? lineasContacto.join("")
+    : '<span class="contacto-linea contacto-vacio">Sin contacto</span>';
+
+  const fila = document.createElement("tr");
+  fila.className = "fila-proveedor";
+  fila.id = `proveedor-${proveedor.id_proveedor}`;
+
+  fila.innerHTML = `
+    <td class="celda-proveedor" data-label="Proveedor">
+      <span class="proveedor-nombre">${escaparHtmlProveedor(proveedor.nombre || "Sin nombre")}</span>
+    </td>
+    <td class="celda-contacto" data-label="Contacto">
+      <span class="contacto-contenido">${contacto}</span>
+    </td>
+    <td class="celda-direccion" data-label="Dirección">${escaparHtmlProveedor(proveedor.direccion || "—")}</td>
+    <td class="celda-codigo-postal" data-label="Código postal">${escaparHtmlProveedor(proveedor.codigo_postal || "—")}</td>
+    <td class="celda-acciones">
+      <button type="button" class="btn-editar" value="${proveedor.id_proveedor}" title="Editar proveedor">
+        ${ICONO_LAPIZ_PROVEEDOR}
+        <span>Editar</span>
       </button>
-    `;
+      <button type="button" class="btn-eliminar-proveedor" value="${proveedor.id_proveedor}" title="Eliminar proveedor">
+        ${ICONO_ELIMINAR_PROVEEDOR}
+        <span>Eliminar</span>
+      </button>
+    </td>
+  `;
 
-    fila.appendChild(card);
+  return fila;
+}
+
+function crearTablaProveedores(proveedores) {
+  const tabla = document.createElement("table");
+  tabla.className = "tabla-proveedores";
+  tabla.innerHTML = `
+    <caption class="sr-only">Listado de proveedores</caption>
+    <thead>
+      <tr>
+        <th scope="col">Proveedor</th>
+        <th scope="col" class="celda-contacto">Contacto</th>
+        <th scope="col" class="celda-direccion">Dirección</th>
+        <th scope="col" class="celda-codigo-postal">Código postal</th>
+        <th scope="col" class="celda-acciones">Acciones</th>
+      </tr>
+    </thead>
+  `;
+
+  const cuerpo = document.createElement("tbody");
+  proveedores.forEach((proveedor) => cuerpo.appendChild(crearFilaProveedor(proveedor)));
+  tabla.appendChild(cuerpo);
+
+  return tabla;
+}
+
+function conectarAccionesProveedores() {
+  contenedorProveedores.querySelectorAll(".btn-editar").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      window.location.href = `modificarProveedor.html?id=${btn.value}`;
+    });
   });
 
-  obtenerIdProveedor();
+  contenedorProveedores.querySelectorAll(".btn-eliminar-proveedor").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      window.location.href = `eliminarProveedor.html?id=${btn.value}`;
+    });
+  });
+}
+
+// Carga el listado de proveedor.html
+async function cargarProveedores() {
+  if (!esListadoProveedores) return;
+
+  try {
+    mostrarErrorProveedores("");
+    const proveedores = await getProveedores();
+    const total = proveedores.length;
+    const termino = normalizarTextoProveedor((inputBusquedaProveedores?.value || "").trim());
+    const visibles = termino
+      ? proveedores.filter((proveedor) => coincideBusquedaProveedor(proveedor, termino))
+      : proveedores;
+
+    actualizarResumenProveedores({ total, visibles: visibles.length });
+    actualizarBotonLimpiarProveedores();
+
+    contenedorProveedores.innerHTML = "";
+
+    if (visibles.length === 0) {
+      contenedorProveedores.appendChild(crearEstadoVacioProveedores({
+        hayProveedores: total > 0,
+        conFiltro: !!termino
+      }));
+      return;
+    }
+
+    contenedorProveedores.appendChild(crearTablaProveedores(visibles));
+    conectarAccionesProveedores();
+  } catch (error) {
+    console.error("Error al cargar proveedores:", error);
+    mostrarErrorProveedores("No se pudieron cargar los proveedores. Intentá de nuevo.");
+  }
+}
+
+if (esListadoProveedores) {
+  const alCambiarBusqueda = () => {
+    actualizarBotonLimpiarProveedores();
+    cargarProveedores();
+  };
+
+  inputBusquedaProveedores?.addEventListener("input", alCambiarBusqueda);
+  inputBusquedaProveedores?.addEventListener("search", alCambiarBusqueda);
+  btnLimpiarProveedores?.addEventListener("click", limpiarBusquedaProveedores);
 }
 
 // ---------- CRUD: Validaciones ----------
