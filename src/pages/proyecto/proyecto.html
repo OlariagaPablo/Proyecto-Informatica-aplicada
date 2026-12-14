@@ -51,13 +51,23 @@
           </svg>
         </button>
       </div>
+
+      <label class="toggle-eliminados" for="mostrar-eliminados">
+        <input type="checkbox" id="mostrar-eliminados" role="switch">
+        <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
+        <span class="toggle-texto">Mostrar eliminados</span>
+      </label>
     </section>
 
     <section class="listado-resumen" aria-label="Resumen de proyectos">
       <div class="chips-resumen">
         <span class="chip chip-proyectos">
           <span class="chip-dot" aria-hidden="true"></span>
-          <span id="proyectos-count">0</span> <span id="etiqueta-proyectos">proyectos</span>
+          <span id="proyectos-activos">0</span> <span id="etiqueta-activos">activos</span>
+        </span>
+        <span class="chip chip-neutro">
+          <span class="chip-dot" aria-hidden="true"></span>
+          <span id="proyectos-eliminados">0</span> <span id="etiqueta-eliminados">eliminados</span>
         </span>
         <span class="chip chip-neutro">
           <span class="chip-dot" aria-hidden="true"></span>

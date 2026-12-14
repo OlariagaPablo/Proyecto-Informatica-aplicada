@@ -27,6 +27,15 @@ async function getProyectos() {
   }
 }
 
+async function getProyectosEliminados() {
+  try {
+    return await window.proyectoAPI.getProyectosEliminados();
+  } catch (error) {
+    console.error("Error al obtener proyectos eliminados:", error);
+    return [];
+  }
+}
+
 async function getProyectoById(id) {
   try {
     return await window.proyectoAPI.getProyectoById(id);
@@ -125,12 +134,15 @@ function leerEmpleadosSeleccionados(contenedorId) {
 // ---------- PROYECTO: Listado ----------
 
 const contenedorProyectos = document.getElementById("contenedor");
-const esListadoProyectos = !!contenedorProyectos && !!document.getElementById("proyectos-count");
+const esListadoProyectos = !!contenedorProyectos && !!document.getElementById("proyectos-activos");
 const inputBusquedaProyectos = document.getElementById("buscar-proyecto");
 const btnLimpiarProyectos = document.getElementById("limpiar-busqueda");
-const countProyectos = document.getElementById("proyectos-count");
+const toggleEliminadosProyectos = document.getElementById("mostrar-eliminados");
+const countActivos = document.getElementById("proyectos-activos");
+const countEliminados = document.getElementById("proyectos-eliminados");
 const countSinEmpleados = document.getElementById("proyectos-sin-empleados");
-const etiquetaProyectos = document.getElementById("etiqueta-proyectos");
+const etiquetaActivos = document.getElementById("etiqueta-activos");
+const etiquetaEliminados = document.getElementById("etiqueta-eliminados");
 const etiquetaSinEmpleados = document.getElementById("etiqueta-sin-empleados");
 const contadorProyectos = document.getElementById("contador-listado");
 const errorProyectos = document.getElementById("error-msg");
@@ -145,6 +157,19 @@ const ICONO_CAJA_PROYECTO = `<svg viewBox="0 0 24 24" width="15" height="15" fil
   <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path>
   <path d="m3.3 7 8.7 5 8.7-5"></path>
   <path d="M12 22V12"></path>
+</svg>`;
+
+const ICONO_ELIMINAR_PROYECTO = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M3 6h18"></path>
+  <path d="M8 6V4h8v2"></path>
+  <path d="m19 6-1 14H6L5 6"></path>
+  <path d="M10 11v5"></path>
+  <path d="M14 11v5"></path>
+</svg>`;
+
+const ICONO_RESTAURAR_PROYECTO = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M3 3v5h5"></path>
+  <path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"></path>
 </svg>`;
 
 const ICONO_OBRA = `<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -247,7 +272,7 @@ function limpiarBusquedaProyectos() {
   cargarProyectos();
 }
 
-function crearEstadoVacioProyectos({ hayProyectos, conFiltro }) {
+function crearEstadoVacioProyectos({ hayProyectos, conFiltro, incluirEliminados, hayEliminados }) {
   const caja = document.createElement("div");
   caja.className = "estado-vacio";
   caja.innerHTML = `<div class="estado-vacio-icono">${ICONO_OBRA}</div>`;
@@ -271,6 +296,14 @@ function crearEstadoVacioProyectos({ hayProyectos, conFiltro }) {
     accion = "Limpiar búsqueda";
     claseBoton = "btn-secundario";
     alHacerClic = limpiarBusquedaProyectos;
+  } else if (!incluirEliminados && hayEliminados) {
+    titulo = "No hay proyectos activos";
+    detalle = "Todos los proyectos están eliminados. Podés verlos activando «Mostrar eliminados».";
+    accion = "Mostrar eliminados";
+    alHacerClic = () => {
+      if (toggleEliminadosProyectos) toggleEliminadosProyectos.checked = true;
+      cargarProyectos();
+    };
   } else {
     titulo = "No hay proyectos para mostrar";
     detalle = "Probá actualizando el listado.";
@@ -295,10 +328,12 @@ function crearEstadoVacioProyectos({ hayProyectos, conFiltro }) {
   return caja;
 }
 
-function actualizarResumenProyectos({ total, sinEmpleados, visibles }) {
-  if (countProyectos) countProyectos.textContent = total;
+function actualizarResumenProyectos({ activos, eliminados, sinEmpleados, visibles, total }) {
+  if (countActivos) countActivos.textContent = activos;
+  if (countEliminados) countEliminados.textContent = eliminados;
   if (countSinEmpleados) countSinEmpleados.textContent = sinEmpleados;
-  if (etiquetaProyectos) etiquetaProyectos.textContent = total === 1 ? "proyecto" : "proyectos";
+  if (etiquetaActivos) etiquetaActivos.textContent = activos === 1 ? "activo" : "activos";
+  if (etiquetaEliminados) etiquetaEliminados.textContent = eliminados === 1 ? "eliminado" : "eliminados";
   if (etiquetaSinEmpleados) etiquetaSinEmpleados.textContent = sinEmpleados === 1 ? "sin empleado" : "sin empleados";
   if (contadorProyectos) {
     const sustantivo = total === 1 ? "proyecto" : "proyectos";
@@ -306,21 +341,45 @@ function actualizarResumenProyectos({ total, sinEmpleados, visibles }) {
   }
 }
 
-function crearFilaProyecto(proyecto) {
-  const empleados = obtenerEmpleadosProyecto(proyecto);
+function crearFilaProyecto(proyecto, eliminado) {  const empleados = obtenerEmpleadosProyecto(proyecto);
   const chipsEmpleados = empleados.length
     ? `<span class="empleados-lista">${empleados
         .map((nombre) => `<span class="chip chip-empleado">${escaparHtmlProyecto(nombre)}</span>`)
         .join("")}</span>`
     : '<span class="dato-vacio">Sin empleados</span>';
 
+  const etiquetaEliminado = eliminado
+    ? '<span class="etiqueta-eliminado">Eliminado</span>'
+    : "";
+
+  const acciones = eliminado
+    ? `<button type="button" class="btn-restaurar" value="${proyecto.id_proyecto}" title="Restaurar proyecto">
+        ${ICONO_RESTAURAR_PROYECTO}
+        <span>Restaurar</span>
+      </button>`
+    : `<button type="button" class="btn-editar" value="${proyecto.id_proyecto}" title="Editar proyecto">
+        ${ICONO_LAPIZ_PROYECTO}
+        <span>Editar</span>
+      </button>
+      <button type="button" class="btn-productos" value="${proyecto.id_proyecto}" title="Ver productos del proyecto">
+        ${ICONO_CAJA_PROYECTO}
+        <span>Productos</span>
+      </button>
+      <button type="button" class="btn-eliminar-proyecto" value="${proyecto.id_proyecto}" title="Eliminar proyecto">
+        ${ICONO_ELIMINAR_PROYECTO}
+        <span>Eliminar</span>
+      </button>`;
+
   const fila = document.createElement("tr");
-  fila.className = "fila-proyecto";
+  fila.className = "fila-proyecto" + (eliminado ? " fila-eliminada" : "");
   fila.id = `proyecto-${proyecto.id_proyecto}`;
 
   fila.innerHTML = `
     <td class="celda-proyecto" data-label="Proyecto">
-      <span class="proyecto-tipo">${escaparHtmlProyecto(proyecto.tipo || "Sin tipo")}</span>
+      <span class="proyecto-linea">
+        <span class="proyecto-tipo">${escaparHtmlProyecto(proyecto.tipo || "Sin tipo")}</span>
+        ${etiquetaEliminado}
+      </span>
       <span class="proyecto-codigo">${escaparHtmlProyecto(proyecto.codigo || "Sin código")}</span>
     </td>
     <td class="celda-cliente" data-label="Cliente">${escaparHtmlProyecto(nombreClienteProyecto(proyecto))}</td>
@@ -334,21 +393,14 @@ function crearFilaProyecto(proyecto) {
     </td>
     <td class="celda-costo" data-label="Costo">${escaparHtmlProyecto(formatearCostoProyecto(proyecto.costo))}</td>
     <td class="celda-acciones">
-      <button type="button" class="btn-editar" value="${proyecto.id_proyecto}" title="Editar proyecto">
-        ${ICONO_LAPIZ_PROYECTO}
-        <span>Editar</span>
-      </button>
-      <button type="button" class="btn-productos" value="${proyecto.id_proyecto}" title="Ver productos del proyecto">
-        ${ICONO_CAJA_PROYECTO}
-        <span>Productos</span>
-      </button>
+      ${acciones}
     </td>
   `;
 
   return fila;
 }
 
-function crearTablaProyectos(proyectos) {
+function crearTablaProyectos(registros) {
   const tabla = document.createElement("table");
   tabla.className = "tabla-proyectos";
   tabla.innerHTML = `
@@ -367,10 +419,25 @@ function crearTablaProyectos(proyectos) {
   `;
 
   const cuerpo = document.createElement("tbody");
-  proyectos.forEach((proyecto) => cuerpo.appendChild(crearFilaProyecto(proyecto)));
+  registros.forEach(({ proyecto, eliminado }) => cuerpo.appendChild(crearFilaProyecto(proyecto, eliminado)));
   tabla.appendChild(cuerpo);
 
   return tabla;
+}
+
+async function restaurarProyecto(id, boton) {
+  const confirmado = window.confirm("¿Restaurar este proyecto? Volverá al listado de activos.");
+  if (!confirmado) return;
+
+  try {
+    if (boton) boton.disabled = true;
+    await window.proyectoAPI.reactivarProyecto(id);
+    await cargarProyectos();
+  } catch (error) {
+    console.error("Error al restaurar proyecto:", error);
+    mostrarErrorProyectos("No se pudo restaurar el proyecto. Intentá de nuevo.");
+    if (boton) boton.disabled = false;
+  }
 }
 
 function conectarAccionesProyectos() {
@@ -385,6 +452,16 @@ function conectarAccionesProyectos() {
       window.location.href = `productosProyecto.html?id=${btn.value}`;
     });
   });
+
+  contenedorProyectos.querySelectorAll(".btn-eliminar-proyecto").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      window.location.href = `eliminarProyecto.html?id=${btn.value}`;
+    });
+  });
+
+  contenedorProyectos.querySelectorAll(".btn-restaurar").forEach((btn) => {
+    btn.addEventListener("click", () => restaurarProyecto(btn.value, btn));
+  });
 }
 
 async function cargarProyectos() {
@@ -393,19 +470,31 @@ async function cargarProyectos() {
   try {
 
     mostrarErrorProyectos("");
-    const proyectos = await getProyectos();
+    const incluirEliminados = !!toggleEliminadosProyectos?.checked;
+    const [activos, eliminados] = await Promise.all([
+      getProyectos(),
+      getProyectosEliminados()
+    ]);
+
+    const registros = activos.map((proyecto) => ({ proyecto, eliminado: false }));
+    if (incluirEliminados) {
+      eliminados.forEach((proyecto) => registros.push({ proyecto, eliminado: true }));
+    }
+
     const termino = normalizarTextoProyecto((inputBusquedaProyectos?.value || "").trim());
     const visibles = termino
-      ? proyectos.filter((proyecto) => coincideBusquedaProyecto(proyecto, termino))
-      : proyectos;
-    const sinEmpleados = proyectos.filter(
+      ? registros.filter(({ proyecto }) => coincideBusquedaProyecto(proyecto, termino))
+      : registros;
+    const sinEmpleados = activos.filter(
       (proyecto) => obtenerEmpleadosProyecto(proyecto).length === 0
     ).length;
 
     actualizarResumenProyectos({
-      total: proyectos.length,
+      activos: activos.length,
+      eliminados: eliminados.length,
       sinEmpleados,
-      visibles: visibles.length
+      visibles: visibles.length,
+      total: activos.length + eliminados.length
     });
     actualizarBotonLimpiarProyectos();
 
@@ -413,8 +502,10 @@ async function cargarProyectos() {
 
     if (visibles.length === 0) {
       contenedorProyectos.appendChild(crearEstadoVacioProyectos({
-        hayProyectos: proyectos.length > 0,
-        conFiltro: !!termino
+        hayProyectos: activos.length + eliminados.length > 0,
+        conFiltro: !!termino,
+        incluirEliminados,
+        hayEliminados: eliminados.length > 0
       }));
       return;
     }
@@ -439,6 +530,7 @@ if (esListadoProyectos) {
   inputBusquedaProyectos?.addEventListener("input", alCambiarBusqueda);
   inputBusquedaProyectos?.addEventListener("search", alCambiarBusqueda);
   btnLimpiarProyectos?.addEventListener("click", limpiarBusquedaProyectos);
+  toggleEliminadosProyectos?.addEventListener("change", () => cargarProyectos());
 }
 
 
