@@ -89,6 +89,115 @@ async function validarDuplicadosProducto(nombre, id_proveedor, id_tipo) {
   }
 }
 
+// Quita el prefijo que agrega Electron ("Error invoking remote method ...")
+function mensajeDeError(error) {
+  return String(error?.message || error).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+}
+
+const IDS_ALTA = { nombre: 'nombre-producto', tipo: 'tipo-producto', potencia: 'potencia-producto', precio: 'precio-producto', stock: 'stock-producto', proveedor: 'proveedor-producto', umbral: 'umbral-minimo' };
+const IDS_MOD = { nombre: 'mod-nombre', tipo: 'mod-tipo', potencia: 'mod-potencia', precio: 'mod-precio', stock: 'mod-stock', proveedor: 'mod-proveedor', umbral: 'mod-umbral-minimo' };
+
+// ---------- Validación de formulario (mismo patrón que cliente y proveedor) ----------
+
+const REGLAS_PRODUCTO = {
+  nombre: v => v.length >= 2,
+  tipo: v => v !== '',
+  potencia: v => Number(v) > 0,
+  precio: v => v !== '' && Number(v) >= 0,
+  stock: v => /^\d+$/.test(v),
+  proveedor: v => v !== '',
+  umbral: v => v === '' || /^\d+$/.test(v)
+};
+
+function setErrorCampo(id) {
+  const input = document.getElementById(id);
+  const err = document.getElementById(`err-${id}`);
+  if (!input) return;
+  input.classList.remove('valid');
+  input.classList.add('error');
+  // Re-dispara la animación de sacudida
+  input.style.animation = 'none';
+  void input.offsetHeight;
+  input.style.animation = '';
+  if (err) err.classList.add('visible');
+}
+
+function setValidCampo(id) {
+  const input = document.getElementById(id);
+  const err = document.getElementById(`err-${id}`);
+  if (!input) return;
+  input.classList.remove('error');
+  input.classList.add('valid');
+  if (err) err.classList.remove('visible');
+}
+
+function limpiarEstadoCampo(id) {
+  document.getElementById(id)?.classList.remove('error', 'valid');
+  document.getElementById(`err-${id}`)?.classList.remove('visible');
+}
+
+// La potencia solo se valida si el tipo elegido es Panel (id_tipo = 1).
+function campoAplica(campo, ids) {
+  if (campo !== 'potencia') return true;
+  return parseInt(document.getElementById(ids.tipo)?.value) === 1;
+}
+
+// `exigirProveedor` es false al modificar: un producto puede haber quedado sin proveedor.
+function validarCampoProducto(campo, ids, exigirProveedor) {
+  const id = ids[campo];
+  const input = document.getElementById(id);
+  if (!input) return true;
+  if (!campoAplica(campo, ids) || (campo === 'proveedor' && !exigirProveedor)) {
+    limpiarEstadoCampo(id);
+    return true;
+  }
+  const valido = REGLAS_PRODUCTO[campo](String(input.value ?? '').trim());
+  valido ? setValidCampo(id) : setErrorCampo(id);
+  return valido;
+}
+
+function validarProducto(ids, exigirProveedor) {
+  let valido = true;
+  let primerInvalido = null;
+  Object.keys(ids).forEach((campo) => {
+    if (!validarCampoProducto(campo, ids, exigirProveedor)) {
+      valido = false;
+      if (!primerInvalido) primerInvalido = document.getElementById(ids[campo]);
+    }
+  });
+  if (primerInvalido) primerInvalido.focus();
+  return valido;
+}
+
+function inicializarValidacionesProducto(ids, exigirProveedor) {
+  Object.keys(ids).forEach((campo) => {
+    const input = document.getElementById(ids[campo]);
+    if (!input) return;
+    input.addEventListener('blur', () => validarCampoProducto(campo, ids, exigirProveedor));
+    const alCambiar = () => {
+      limpiarError();
+      if (input.classList.contains('error')) validarCampoProducto(campo, ids, exigirProveedor);
+    };
+    input.addEventListener('input', alCambiar);
+    input.addEventListener('change', alCambiar);
+  });
+  // Al cambiar el tipo, el estado de la potencia deja de valer
+  document.getElementById(ids.tipo)?.addEventListener('change', () => limpiarEstadoCampo(ids.potencia));
+}
+
+// El empleado solo consulta: se ocultan las acciones de alta y edición.
+async function ocultarAccionesSiEmpleado() {
+  try {
+    const usuario = await window.authAPI.getCurrentUser();
+    if (usuario && usuario.rol !== 'administrador') {
+      document.getElementById('btn-add-producto')?.style.setProperty('display', 'none');
+      document.querySelectorAll('.btn-editar').forEach((b) => { b.style.display = 'none'; });
+    }
+  } catch (error) {
+    console.error('No se pudo obtener el usuario actual:', error);
+  }
+}
+
 function mostrarError(mensaje) {
     const errorDiv = document.getElementById("mensaje-error-duplicado");
     if (errorDiv) {
@@ -120,6 +229,12 @@ async function cargarProductos() {
   actualizarProductosCount(productos.length);
 
   contenedor.innerHTML = ""; // Limpiar antes de agregar
+
+  if (productos.length === 0) {
+    contenedor.innerHTML = '<p class="mensaje-vacio">No hay productos en el inventario.</p>';
+    await ocultarAccionesSiEmpleado();
+    return;
+  }
 
   let fila;
 
@@ -157,6 +272,7 @@ async function cargarProductos() {
     fila.appendChild(card);
   });
   obtenerIdProducto();
+  await ocultarAccionesSiEmpleado();
 }
 
 // Crear producto desde agregarProducto.html
@@ -164,6 +280,7 @@ async function createProducto() {
   const form = document.getElementById("form-agregar-producto");
   if (!form) return;
   limpiarError();
+  if (!validarProducto(IDS_ALTA, true)) return;
 
   const tipoSeleccionado = document.getElementById("tipo-producto");
   const idTipo = parseInt(tipoSeleccionado?.value) || null;
@@ -189,6 +306,8 @@ async function createProducto() {
     window.location.href = "inventario.html";
   } catch (error) {
     console.error("Error al crear producto:", error);
+    const msg = mensajeDeError(error);
+    mostrarError(/Ya existe/.test(msg) ? msg : "No se pudo guardar el producto.");
   }
 }
 
@@ -229,6 +348,9 @@ async function updateProducto() {
     return;
   }
 
+  limpiarError();
+  if (!validarProducto(IDS_MOD, false)) return;
+
   const tipoSeleccionado = document.getElementById("mod-tipo");
   const idTipo = parseInt(tipoSeleccionado?.value) || null;
   const esPanel = idTipo === 1; // mismo criterio que createProducto
@@ -248,6 +370,8 @@ async function updateProducto() {
     window.history.back();
   } catch (error) {
     console.error("Error al actualizar producto:", error);
+    const msg = mensajeDeError(error);
+    mostrarError(/Ya existe/.test(msg) ? msg : "No se pudo guardar el producto.");
   }
 }
 
@@ -265,6 +389,7 @@ async function deleteProducto() {
       window.location.href = "inventario.html";
     } catch (error) {
       console.error("Error al eliminar producto:", error);
+      alert("No se pudo eliminar el producto.");
     }
   }
 }
@@ -312,7 +437,7 @@ function actualizarCampoPotencia(selectId, potenciaInputId) {
 
   inputPotencia.disabled = !esPanel;
   inputPotencia.required = esPanel;
-  inputPotencia.style.display = esPanel ? '' : 'none';
+  (inputPotencia.closest('.campo') || inputPotencia).style.display = esPanel ? '' : 'none';
   if (!esPanel) inputPotencia.value = '';
 }
 
@@ -349,6 +474,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("tipo-producto")?.addEventListener("change", () =>
       actualizarCampoPotencia("tipo-producto", "potencia-producto")
     );
+    inicializarValidacionesProducto(IDS_ALTA, true);
     initFormSubmit();
   }
   if (pathname.includes("modificarProducto.html")) {
@@ -363,6 +489,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     } else {
       console.error("No se encontró el producto - ID inválido");
     }
+    inicializarValidacionesProducto(IDS_MOD, false);
     initFormSubmitModificar();
   }
   if (pathname.includes("eliminarProducto.html")) {

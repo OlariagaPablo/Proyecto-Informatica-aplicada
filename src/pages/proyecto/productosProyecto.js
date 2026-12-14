@@ -89,7 +89,7 @@ form.addEventListener('submit', async (e) => {
     cargarAsignados();
   } catch (error) {
     console.error(error);
-    mostrarError('No se pudo asignar el producto.');
+    mostrarError(/Stock insuficiente/i.test(String(error?.message)) ? 'Stock insuficiente' : 'No se pudo asignar el producto.');
   }
 });
 
