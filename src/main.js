@@ -26,10 +26,12 @@ import {
 
     // Funciones de Inventario
     getInventario,
+    getProductosEliminados,
     guardarProducto,
     getProductoById as getProductoByIdInv,
     getTiposProducto,
     eliminarProducto,
+    reactivarProducto,
     updateProducto as updateProductoInv,
 
     // Funciones de Proveedores
@@ -253,6 +255,10 @@ ipcMain.handle("get-inventario", async () => {
     return await getInventario();
 });
 
+ipcMain.handle("get-productos-eliminados", async () => {
+    return await getProductosEliminados();
+});
+
 ipcMain.handle("get-producto-by-id", async (event, id) => {
     return await getProductoByIdInv(id);
 });
@@ -270,6 +276,12 @@ ipcMain.handle("guardar-producto", requireRole('administrador')(withAudit('Inven
 ipcMain.handle("eliminar-producto", requireRole('administrador')(withAudit('Inventario', 'baja')(
     async (event, id) => {
         return await eliminarProducto(id);
+    }
+)));
+
+ipcMain.handle("reactivar-producto", requireRole('administrador')(withAudit('Inventario', 'modificacion')(
+    async (event, id) => {
+        return await reactivarProducto(id);
     }
 )));
 

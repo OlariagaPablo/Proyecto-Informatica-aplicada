@@ -28,10 +28,12 @@ contextBridge.exposeInMainWorld("proveedorAPI", {
 // Funciones para la gestión de Inventario (¡NUEVO!)
 contextBridge.exposeInMainWorld("inventarioAPI", {
     getInventario: () => ipcRenderer.invoke("get-inventario"),
+    getProductosEliminados: () => ipcRenderer.invoke("get-productos-eliminados"),
     getProductoById: (id) => ipcRenderer.invoke("get-producto-by-id", id),
     guardarProducto: (producto) => ipcRenderer.invoke("guardar-producto", producto),
     updateProducto: (id, data) => ipcRenderer.invoke("update-producto", id, data),
     eliminarProducto: (id) => ipcRenderer.invoke("eliminar-producto", id),
+    reactivarProducto: (id) => ipcRenderer.invoke("reactivar-producto", id),
     getTiposProducto: () => ipcRenderer.invoke("get-tipos-producto")
 });
 
