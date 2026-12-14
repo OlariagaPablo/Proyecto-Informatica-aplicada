@@ -6,29 +6,75 @@
   <title>Clientes</title>
   <link rel="stylesheet" href="./style.css">
 </head>
-<body>
+<body class="body-listado">
   <div class="clientes-container">
     <header class="clientes-header">
-      <button id="home" class="btn-volver">←</button>
-      <h1>Clientes</h1>
-      <button id="btn-add-cliente" class="btn-agregar">+ Agregar</button>
+      <div class="header-titulo">
+        <button id="home" class="btn-volver" type="button" aria-label="Volver al inicio" title="Volver">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5"></path>
+            <path d="m12 19-7-7 7-7"></path>
+          </svg>
+        </button>
+        <div class="header-texto">
+          <h1>Clientes</h1>
+          <p class="subtitulo">Gestión de clientes registrados</p>
+        </div>
+      </div>
+
+      <button id="btn-add-cliente" class="btn-agregar" type="button">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+          <path d="M12 5v14"></path>
+          <path d="M5 12h14"></path>
+        </svg>
+        Nuevo cliente
+      </button>
     </header>
 
-    <!-- Contador -->
-    <p class="contador">
-      Total de clientes: <span id="clientes-count">0</span><span id="clientes-inactivos" class="contador-inactivos"></span>
-      <label class="toggle-inactivos">
-        <input type="checkbox" id="mostrar-inactivos">
-        Mostrar inactivos
-      </label>
-    </p>
+    <section class="listado-toolbar" aria-label="Filtros del listado">
+      <div class="buscador">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-3.5-3.5"></path>
+        </svg>
+        <input
+          type="search"
+          id="buscar-cliente"
+          placeholder="Buscar por nombre, documento, email o teléfono"
+          aria-label="Buscar clientes"
+          autocomplete="off"
+        >
+        <button type="button" id="limpiar-busqueda" class="limpiar-busqueda" aria-label="Limpiar búsqueda" title="Limpiar búsqueda" hidden>
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <path d="M18 6 6 18"></path>
+            <path d="m6 6 12 12"></path>
+          </svg>
+        </button>
+      </div>
 
-    <!-- Contenedor dinámico donde script.js inyecta clientes -->
-    <main id="contenedor" class="clientes-lista">
-      <!-- Aquí se llenan las cards con cargarClientes() -->
-    </main>
+      <label class="toggle-inactivos" for="mostrar-inactivos">
+        <input type="checkbox" id="mostrar-inactivos" role="switch">
+        <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
+        <span class="toggle-texto">Mostrar inactivos</span>
+      </label>
+    </section>
+
+    <section class="listado-resumen" aria-label="Resumen de clientes">
+      <div class="chips-resumen">
+        <span class="chip chip-activo">
+          <span class="chip-dot" aria-hidden="true"></span>
+          <span id="clientes-activos">0</span> <span id="etiqueta-activos">activos</span>
+        </span>
+        <span class="chip chip-inactivo">
+          <span class="chip-dot" aria-hidden="true"></span>
+          <span id="clientes-inactivos">0</span> <span id="etiqueta-inactivos">inactivos</span>
+        </span>
+      </div>
+      <p class="contador" id="contador-listado" aria-live="polite">Mostrando 0 de 0</p>
+    </section>
+
+    <main id="contenedor" class="listado-clientes"></main>
   </div>
-  
 
   <script src="script.js"></script>
 </body>

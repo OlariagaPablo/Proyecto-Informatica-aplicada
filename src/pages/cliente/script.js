@@ -274,6 +274,139 @@ async function validarExistenciaCliente(cliente, idExcluir = null) {
 
 // ---------- CLIENTE: Listado ----------
 
+const ICONO_LAPIZ = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M12 20h9"></path>
+  <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+</svg>`;
+
+const ICONO_USUARIOS = `<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+  <circle cx="9" cy="7" r="4"></circle>
+  <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+  <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+</svg>`;
+
+// Normaliza para buscar sin distinguir mayúsculas ni acentos
+function normalizarTexto(valor) {
+  return String(valor ?? "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+function escaparHtml(valor) {
+  return String(valor ?? "").replace(/[&<>"']/g, (caracter) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[caracter]));
+}
+
+function coincideBusqueda(cliente, termino) {
+  if (!termino) return true;
+  return [
+    cliente.nombre,
+    cliente.apellido,
+    cliente.documento,
+    cliente.telefono,
+    cliente.email,
+    cliente.direccion
+  ].some((campo) => normalizarTexto(campo).includes(termino));
+}
+
+function actualizarBotonLimpiar() {
+  const boton = document.getElementById("limpiar-busqueda");
+  const input = document.getElementById("buscar-cliente");
+  if (boton) boton.hidden = !(input?.value || "").trim();
+}
+
+function limpiarBusquedaClientes() {
+  const input = document.getElementById("buscar-cliente");
+  if (input) {
+    input.value = "";
+    input.focus();
+  }
+  actualizarBotonLimpiar();
+  cargarClientes();
+}
+
+function actualizarResumen({ activos, inactivos, visibles, total }) {
+  const activosEl = document.getElementById("clientes-activos");
+  const inactivosEl = document.getElementById("clientes-inactivos");
+  const etiquetaActivos = document.getElementById("etiqueta-activos");
+  const etiquetaInactivos = document.getElementById("etiqueta-inactivos");
+
+  if (activosEl) activosEl.textContent = activos;
+  if (inactivosEl) inactivosEl.textContent = inactivos;
+  if (etiquetaActivos) etiquetaActivos.textContent = activos === 1 ? "activo" : "activos";
+  if (etiquetaInactivos) etiquetaInactivos.textContent = inactivos === 1 ? "inactivo" : "inactivos";
+
+  const contador = document.getElementById("contador-listado");
+  if (contador) {
+    const sustantivo = total === 1 ? "cliente" : "clientes";
+    contador.textContent = `Mostrando ${visibles} de ${total} ${sustantivo}`;
+  }
+}
+
+function crearEstadoVacio({ hayClientes, conFiltro, incluirInactivos, hayInactivos }) {
+  const caja = document.createElement("div");
+  caja.className = "estado-vacio";
+  caja.innerHTML = `<div class="estado-vacio-icono">${ICONO_USUARIOS}</div>`;
+
+  let titulo;
+  let detalle;
+  let accion;
+  let claseBoton = "btn-agregar";
+  let alHacerClic;
+
+  if (!hayClientes) {
+    titulo = "Todavía no hay clientes";
+    detalle = "Agregá el primer cliente para empezar a gestionar proyectos y facturación.";
+    accion = "Nuevo cliente";
+    alHacerClic = () => {
+      window.location.href = "agregarCliente.html";
+    };
+  } else if (conFiltro) {
+    titulo = "No se encontraron clientes";
+    detalle = "Probá con otro nombre, documento, correo o teléfono.";
+    accion = "Limpiar búsqueda";
+    claseBoton = "btn-secundario";
+    alHacerClic = limpiarBusquedaClientes;
+  } else if (!incluirInactivos && hayInactivos) {
+    titulo = "No hay clientes activos";
+    detalle = "Todos los clientes están desactivados. Podés verlos activando «Mostrar inactivos».";
+    accion = "Mostrar inactivos";
+    alHacerClic = () => {
+      const toggle = document.getElementById("mostrar-inactivos");
+      if (toggle) toggle.checked = true;
+      cargarClientes();
+    };
+  } else {
+    titulo = "No hay clientes para mostrar";
+    detalle = "Probá cambiando los filtros del listado.";
+    accion = "Actualizar";
+    claseBoton = "btn-secundario";
+    alHacerClic = () => cargarClientes();
+  }
+
+  const encabezado = document.createElement("h2");
+  encabezado.textContent = titulo;
+
+  const texto = document.createElement("p");
+  texto.textContent = detalle;
+
+  const boton = document.createElement("button");
+  boton.type = "button";
+  boton.className = claseBoton;
+  boton.textContent = accion;
+  boton.addEventListener("click", alHacerClic);
+
+  caja.append(encabezado, texto, boton);
+  return caja;
+}
+
 async function cargarClientes() {
   const contenedor = document.getElementById("contenedor");
   if (!contenedor) return;
@@ -281,70 +414,89 @@ async function cargarClientes() {
   const clientes = await getClientes();
   const toggle = document.getElementById("mostrar-inactivos");
   const incluirInactivos = !!toggle?.checked;
+  const inputBusqueda = document.getElementById("buscar-cliente");
+  const termino = normalizarTexto((inputBusqueda?.value || "").trim());
 
-  const inactivosTotales = clientes.filter(c => Number(c.activo) === 0).length;
-  const visibles = incluirInactivos
-    ? clientes
-    : clientes.filter(c => Number(c.activo) !== 0);
+  const activos = clientes.filter((cliente) => Number(cliente.activo) !== 0);
+  const inactivos = clientes.filter((cliente) => Number(cliente.activo) === 0);
+  const porEstado = incluirInactivos ? clientes : activos;
+  const visibles = termino
+    ? porEstado.filter((cliente) => coincideBusqueda(cliente, termino))
+    : porEstado;
 
-  actualizarClientesCount(visibles.length, inactivosTotales);
+  actualizarResumen({
+    activos: activos.length,
+    inactivos: inactivos.length,
+    visibles: visibles.length,
+    total: clientes.length
+  });
+  actualizarBotonLimpiar();
 
   contenedor.innerHTML = "";
 
   if (visibles.length === 0) {
-    const vacio = document.createElement("p");
-    vacio.className = "lista-vacia";
-    vacio.textContent = incluirInactivos
-      ? "No hay clientes cargados."
-      : "No hay clientes activos. Podés activar «Mostrar inactivos» para verlos.";
-    contenedor.appendChild(vacio);
+    contenedor.appendChild(crearEstadoVacio({
+      hayClientes: clientes.length > 0,
+      conFiltro: !!termino,
+      incluirInactivos,
+      hayInactivos: inactivos.length > 0
+    }));
     return;
   }
 
-  let fila;
-  visibles.forEach((cliente, index) => {
-    if (index % 2 === 0) {
-      fila = document.createElement("div");
-      fila.className = "clientes-fila";
-      contenedor.appendChild(fila);
-    }
+  const tabla = document.createElement("table");
+  tabla.className = "tabla-clientes";
+  tabla.innerHTML = `
+    <caption class="sr-only">Listado de clientes</caption>
+    <thead>
+      <tr>
+        <th scope="col">Cliente</th>
+        <th scope="col">Documento</th>
+        <th scope="col">Teléfono</th>
+        <th scope="col" class="col-direccion">Dirección</th>
+        <th scope="col">Estado</th>
+        <th scope="col">Acciones</th>
+      </tr>
+    </thead>
+  `;
 
+  const cuerpo = document.createElement("tbody");
+
+  visibles.forEach((cliente) => {
     const inactivo = Number(cliente.activo) === 0;
-    const card = document.createElement("div");
-    card.className = "cliente-item" + (inactivo ? " cliente-inactivo" : "");
-    card.id = cliente.id_cliente;
+    const nombreCompleto = `${cliente.nombre || ""} ${cliente.apellido || ""}`.trim();
 
-    card.innerHTML = `
-      <div class="cliente-info">
-        <h2 class="cliente-nombre">
-          ${cliente.nombre} ${cliente.apellido || ""}
-          ${inactivo ? '<span class="badge-inactivo" title="Cliente desactivado">Inactivo</span>' : ''}
-        </h2>
-        <p class="cliente-email">${cliente.email || ""}</p>
-        <p class="cliente-telefono">${cliente.telefono || ""}</p>
-        <p class="cliente-direccion">${cliente.direccion || ""}</p>
-      </div>
-      <button class="btn-editar" value="${cliente.id_cliente}" title="${inactivo ? "Ver / reactivar" : "Editar"}">
-        <img src="../../public/icons/content-modified.svg" alt="Editar">
-      </button>
+    const fila = document.createElement("tr");
+    fila.className = "cliente-item" + (inactivo ? " cliente-inactivo" : "");
+    fila.id = cliente.id_cliente;
+    fila.innerHTML = `
+      <td class="celda-cliente" data-label="Cliente">
+        <span class="cliente-nombre">${escaparHtml(nombreCompleto)}</span>
+        <span class="cliente-email">${escaparHtml(cliente.email || "Sin correo")}</span>
+      </td>
+      <td class="cliente-documento" data-label="Documento">${escaparHtml(cliente.documento || "—")}</td>
+      <td class="cliente-telefono" data-label="Teléfono">${escaparHtml(cliente.telefono || "—")}</td>
+      <td class="col-direccion" data-label="Dirección">${escaparHtml(cliente.direccion || "—")}</td>
+      <td data-label="Estado">
+        <span class="chip chip-estado ${inactivo ? "chip-inactivo" : "chip-activo"}">
+          <span class="chip-dot" aria-hidden="true"></span>${inactivo ? "Inactivo" : "Activo"}
+        </span>
+      </td>
+      <td class="celda-acciones">
+        <button type="button" class="btn-editar" value="${cliente.id_cliente}" title="${inactivo ? "Abrir ficha para reactivar" : "Editar cliente"}">
+          ${ICONO_LAPIZ}
+          <span>${inactivo ? "Reactivar" : "Editar"}</span>
+        </button>
+      </td>
     `;
 
-    fila.appendChild(card);
+    cuerpo.appendChild(fila);
   });
 
+  tabla.appendChild(cuerpo);
+  contenedor.appendChild(tabla);
+
   obtenerIdCliente();
-}
-
-function actualizarClientesCount(cantidad, inactivosTotales = 0) {
-  const contador = document.getElementById("clientes-count");
-  if (contador) contador.textContent = cantidad;
-
-  const inactivosSpan = document.getElementById("clientes-inactivos");
-  if (inactivosSpan) {
-    inactivosSpan.textContent = inactivosTotales > 0
-      ? ` · ${inactivosTotales} inactivo${inactivosTotales === 1 ? "" : "s"}`
-      : "";
-  }
 }
 
 function obtenerIdCliente() {
@@ -599,9 +751,22 @@ document.addEventListener("DOMContentLoaded", async () => {
   const pathname = window.location.pathname;
 
   if (pathname.includes("cliente.html")) {
+    const buscador = document.getElementById("buscar-cliente");
+
+    const alCambiarBusqueda = () => {
+      actualizarBotonLimpiar();
+      cargarClientes();
+    };
+
+    buscador?.addEventListener("input", alCambiarBusqueda);
+    buscador?.addEventListener("search", alCambiarBusqueda);
+
+    document.getElementById("limpiar-busqueda")?.addEventListener("click", limpiarBusquedaClientes);
+
     document.getElementById("mostrar-inactivos")?.addEventListener("change", () => {
       cargarClientes();
     });
+
     await cargarClientes();
     console.log("En cliente.html");
   }
