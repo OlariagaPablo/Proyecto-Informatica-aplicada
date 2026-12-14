@@ -6,51 +6,65 @@
   <title>Agregar Proveedor</title>
   <link rel="stylesheet" href="./style.css">
 </head>
-<body>
+<body class="body-formulario">
   <div class="clientes-container">
     <header class="clientes-header">
-      <button id="home" class="btn-volver">←</button>
+      <div class="header-titulo">
+        <button id="home" class="btn-volver" type="button" aria-label="Volver al inicio" title="Volver">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5"></path>
+            <path d="m12 19-7-7 7-7"></path>
+          </svg>
+        </button>
+        <div class="header-texto">
+          <h1>Nuevo proveedor</h1>
+          <p class="subtitulo">Completá los datos de contacto</p>
+        </div>
+      </div>
     </header>
 
     <main>
-       <form id="form-agregar-proveedor" class="form-cliente" novalidate>
+      <form id="form-agregar-proveedor" class="form-cliente" novalidate>
 
-      <h2>Proveedor &gt; Añadir</h2>
+        <!-- Banner error duplicado -->
+        <div id="mensaje-error-duplicado"></div>
 
-      <!-- Banner error duplicado -->
-      <div id="mensaje-error-duplicado"></div>
+        <div class="campo">
+          <label for="nombre">Nombre</label>
+          <input type="text" id="nombre" placeholder="Ej: SolarTech S.A.">
+          <span class="error-msg" id="err-nombre">El nombre no puede estar vacío.</span>
+        </div>
 
-      <div class="campo">
-        <input type="text" id="nombre" placeholder="Nombre">
-        <span class="error-msg" id="err-nombre">El nombre no puede estar vacío.</span>
-      </div>
+        <div class="campo">
+          <label for="direccion">Dirección</label>
+          <input type="text" id="direccion" placeholder="Ej: Av. Siempre Viva 742">
+          <span class="error-msg" id="err-direccion">Ingresá una dirección válida (Ej: Calle Falsa 123).</span>
+        </div>
 
-      <div class="campo">
-        <input type="text" id="direccion" placeholder="Dirección">
-        <span class="error-msg" id="err-direccion">Ingresá una dirección válida (Ej: Calle Falsa 123).</span>
-      </div>
+        <div class="campo">
+          <label for="telefono">Teléfono</label>
+          <input type="text" id="telefono" placeholder="Ej: +54 11 5555-5555">
+          <span class="error-msg" id="err-telefono">Ingresá un número de teléfono válido.</span>
+        </div>
 
-      <div class="campo">
-        <input type="text" id="telefono" placeholder="Teléfono">
-        <span class="error-msg" id="err-telefono">Ingresá un número de teléfono válido.</span>
-      </div>
+        <div class="campo">
+          <label for="email">Correo electrónico</label>
+          <input type="text" id="email" placeholder="Ej: contacto@empresa.com">
+          <span class="error-msg" id="err-email">Ingresá un correo electrónico válido.</span>
+        </div>
 
-      <div class="campo">
-        <input type="text" id="email" placeholder="Correo electrónico">
-        <span class="error-msg" id="err-email">Ingresá un correo electrónico válido.</span>
-      </div>
+        <div class="campo">
+          <label for="codigo_postal">Código postal</label>
+          <input type="text" id="codigo_postal" placeholder="Ej: 2000">
+          <span class="error-msg" id="err-codigo_postal">Ingresá un código postal válido (4 a 10 dígitos).</span>
+        </div>
 
-      <div class="campo">
-        <input type="text" id="codigo_postal" placeholder="Código Postal">
-        <span class="error-msg" id="err-codigo_postal">Ingresá un código postal válido (4 a 10 dígitos).</span>
-      </div>
+        <div class="form-botones">
+          <button type="button" class="btn-cancelar" id="btn-cancelar">Cancelar</button>
+          <button type="submit" class="btn-guardar">Guardar</button>
+        </div>
 
-      <div class="form-botones">
-        <button type="button" class="btn-cancelar" id="btn-cancelar">Cancelar</button>
-        <button type="submit" class="btn-guardar">Guardar</button>
-      </div>
-
-    </form>
+      </form>
     </main>
   </div>
 
