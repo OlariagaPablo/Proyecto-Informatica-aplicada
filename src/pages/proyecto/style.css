@@ -176,6 +176,13 @@ body {
   margin-bottom: 30px;
 }
 
+.eliminar-modal .eliminar-detalle {
+  margin: -16px 0 30px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #6b6478;
+}
+
 .eliminar-botones {
   display: flex;
   justify-content: center;
@@ -561,6 +568,64 @@ body {
   display: none;
 }
 
+/* Interruptor de eliminados */
+.body-listado .toggle-eliminados {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  font-size: 13.5px;
+  color: var(--lp-texto-suave);
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.body-listado .toggle-eliminados input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.body-listado .toggle-track {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  background: #ddd5e6;
+  transition: background 0.18s ease;
+}
+
+.body-listado .toggle-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(30, 15, 50, 0.25);
+  transition: transform 0.18s ease;
+}
+
+.body-listado .toggle-eliminados input:checked + .toggle-track {
+  background: var(--lp-violeta);
+}
+
+.body-listado .toggle-eliminados input:checked + .toggle-track .toggle-thumb {
+  transform: translateX(16px);
+}
+
+.body-listado .toggle-eliminados input:focus-visible + .toggle-track {
+  box-shadow: 0 0 0 3px rgba(123, 31, 162, 0.2);
+}
+
+.body-listado .toggle-texto {
+  line-height: 1;
+}
+
 /* Resumen */
 .body-listado .listado-resumen {
   display: flex;
@@ -655,8 +720,49 @@ body {
   background: #fbf8fe;
 }
 
+.body-listado .tabla-proyectos tbody tr.fila-eliminada {
+  background: #fbfafc;
+}
+
+.body-listado .tabla-proyectos tbody tr.fila-eliminada:hover {
+  background: #f8f5fb;
+}
+
+.body-listado .fila-eliminada .proyecto-tipo {
+  color: #5f546e;
+}
+
+.body-listado .fila-eliminada .proyecto-codigo,
+.body-listado .fila-eliminada .celda-cliente,
+.body-listado .fila-eliminada .celda-direccion,
+.body-listado .fila-eliminada .celda-costo {
+  color: #766d81;
+}
+
 .body-listado .celda-proyecto {
   min-width: 170px;
+}
+
+.body-listado .proyecto-linea {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.body-listado .etiqueta-eliminado {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #f0edf4;
+  color: #6b6478;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.6;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .body-listado .proyecto-tipo {
@@ -736,7 +842,9 @@ body {
 }
 
 .body-listado .btn-editar,
-.body-listado .btn-productos {
+.body-listado .btn-productos,
+.body-listado .btn-restaurar,
+.body-listado .btn-eliminar-proyecto {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -774,8 +882,35 @@ body {
   color: var(--lp-violeta);
 }
 
+.body-listado .btn-restaurar {
+  margin-left: 6px;
+  border: 1px solid var(--lp-borde-fuerte);
+  background: #f8f3fd;
+  color: var(--lp-violeta-oscuro);
+}
+
+.body-listado .btn-restaurar:hover {
+  background: #f1e7fb;
+  border-color: #cfbde1;
+  color: var(--lp-violeta);
+}
+
+.body-listado .btn-eliminar-proyecto {
+  margin-left: 6px;
+  border: 1px solid #f0d7d9;
+  color: #a0323c;
+}
+
+.body-listado .btn-eliminar-proyecto:hover {
+  background: #fdf1f2;
+  border-color: #e7bcc1;
+  color: #8d222c;
+}
+
 .body-listado .btn-editar svg,
-.body-listado .btn-productos svg {
+.body-listado .btn-productos svg,
+.body-listado .btn-restaurar svg,
+.body-listado .btn-eliminar-proyecto svg {
   flex: none;
 }
 
@@ -866,7 +1001,7 @@ body {
 }
 
 /* Responsive */
-@media (max-width: 1080px) {
+@media (max-width: 1140px) {
   .body-listado .tabla-proyectos .celda-direccion {
     display: none;
   }
@@ -929,6 +1064,10 @@ body {
     background: #fff;
     border-color: var(--lp-borde-fuerte);
     box-shadow: 0 6px 16px rgba(43, 20, 70, 0.06);
+  }
+
+  .body-listado .tabla-proyectos tbody tr.fila-proyecto.fila-eliminada {
+    background: #fbfafc;
   }
 
   .body-listado .tabla-proyectos td {
@@ -1042,7 +1181,9 @@ body {
   }
 
   .body-listado .tabla-proyectos td.celda-acciones .btn-editar,
-  .body-listado .tabla-proyectos td.celda-acciones .btn-productos {
+  .body-listado .tabla-proyectos td.celda-acciones .btn-productos,
+  .body-listado .tabla-proyectos td.celda-acciones .btn-restaurar,
+  .body-listado .tabla-proyectos td.celda-acciones .btn-eliminar-proyecto {
     flex: 1;
     justify-content: center;
     margin-left: 0;

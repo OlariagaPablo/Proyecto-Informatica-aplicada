@@ -91,6 +91,7 @@
 			direccion TEXT,
 			codigo TEXT,
 			id_cliente INTEGER,
+			activo INTEGER NOT NULL DEFAULT 1,
 			FOREIGN KEY (id_cliente) REFERENCES Cliente(id_cliente) ON DELETE SET NULL
 		);
 
