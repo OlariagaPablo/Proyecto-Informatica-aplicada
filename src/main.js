@@ -41,10 +41,12 @@ import {
 
     // Funciones de Proyectos
     getProyectos,
+    getProyectosEliminados,
     guardarProyecto,
     getProyectoById,
     updateProyecto,
     eliminarProyecto,
+    reactivarProyecto,
 
      // Funciones de Facturación
     getFacturas,
@@ -285,6 +287,10 @@ ipcMain.handle("get-proyectos", async () => {
   return await getProyectos();
 });
 
+ipcMain.handle("get-proyectos-eliminados", async () => {
+  return await getProyectosEliminados();
+});
+
 ipcMain.handle("get-proyecto-by-id", async (event, id) => {
   return await getProyectoById(id);
 });
@@ -304,6 +310,12 @@ ipcMain.handle("update-proyecto", requireRole('administrador')(withAudit('Proyec
 ipcMain.handle("eliminar-proyecto", requireRole('administrador')(withAudit('Proyectos', 'baja')(
     async (event, id) => {
         return await eliminarProyecto(id);
+    }
+)));
+
+ipcMain.handle("reactivar-proyecto", requireRole('administrador')(withAudit('Proyectos', 'modificacion')(
+    async (event, id) => {
+        return await reactivarProyecto(id);
     }
 )));
 
