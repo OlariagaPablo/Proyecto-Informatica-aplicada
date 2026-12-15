@@ -6,18 +6,29 @@
   <title>Detalle de Simulación</title>
   <link rel="stylesheet" href="./style.css">
 </head>
-<body>
+<body class="body-detalle">
   <div class="clientes-container">
     <header class="clientes-header">
-      <button class="btn-volver" onclick="window.history.back()">←</button>
-      <h1>Detalle de Simulación</h1>
-      <button type="button" class="btn-cancelar" id="btn-eliminar">Eliminar</button>
+      <div class="header-titulo">
+        <button id="volver-simulaciones" class="btn-volver" type="button" aria-label="Volver a simulaciones" title="Volver a simulaciones">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5"></path>
+            <path d="m12 19-7-7 7-7"></path>
+          </svg>
+        </button>
+        <div class="header-texto">
+          <h1>Detalle de simulación</h1>
+          <p class="subtitulo" id="det-subtitulo">Producción y ahorro estimados</p>
+        </div>
+      </div>
+
+      <button type="button" class="btn-peligro" id="btn-eliminar">Eliminar</button>
     </header>
 
     <div class="detalle-container">
 
       <!-- RF11 / RF12: resultados principales -->
-      <section class="resultados-destacados">
+      <section class="resultados-destacados" aria-label="Resultados principales">
         <div class="resultado-box">
           <div class="valor-grande" id="det-produccion">-</div>
           <div class="etiqueta">Producción mensual estimada (kWh)</div>
@@ -29,7 +40,7 @@
       </section>
 
       <section class="detalle-seccion">
-        <h3>Proyecto</h3>
+        <h2>Proyecto</h2>
         <div class="detalle-grid">
           <div class="detalle-dato">
             <span class="etiqueta">Código</span>
@@ -43,11 +54,15 @@
             <span class="etiqueta">Cliente</span>
             <span class="valor" id="det-cliente">-</span>
           </div>
+          <div class="detalle-dato">
+            <span class="etiqueta">Fecha</span>
+            <span class="valor" id="det-fecha">-</span>
+          </div>
         </div>
       </section>
 
       <section class="detalle-seccion">
-        <h3>Parámetros de la simulación</h3>
+        <h2>Parámetros de la simulación</h2>
         <div class="detalle-grid">
           <div class="detalle-dato">
             <span class="etiqueta">Cantidad de paneles</span>
