@@ -358,6 +358,27 @@ body.body-formulario .facturacion-container {
   color: #6b6478;
 }
 
+.chip-bloqueo {
+  gap: 5px;
+  padding: 2px 8px;
+  font-size: 11px;
+}
+
+.chip-bloqueo .chip-dot {
+  width: 6px;
+  height: 6px;
+}
+
+.chip-bloqueo--activa {
+  background: #e7f7ee;
+  color: var(--ft-verde);
+}
+
+.chip-bloqueo--bloqueada {
+  background: #fdecec;
+  color: var(--ft-peligro-oscuro);
+}
+
 .contador {
   margin: 0;
   font-size: 13px;
@@ -419,6 +440,13 @@ body.body-formulario .facturacion-container {
   min-width: 125px;
 }
 
+.factura-identidad {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 .factura-numero {
   display: block;
   font-size: 14.5px;
@@ -475,7 +503,7 @@ body.body-formulario .facturacion-container {
 }
 
 .btn-detalle,
-.btn-eliminar-factura {
+.btn-bloqueo-factura {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -500,20 +528,36 @@ body.body-formulario .facturacion-container {
   color: var(--ft-violeta);
 }
 
-.btn-eliminar-factura {
+.btn-bloqueo-factura {
   margin-left: 6px;
-  border: 1px solid #f0d7d9;
-  color: var(--ft-peligro);
+  border: 1px solid #f0dcc2;
+  color: var(--ft-ambar);
 }
 
-.btn-eliminar-factura:hover {
-  background: #fdf1f2;
-  border-color: #e7bcc1;
-  color: var(--ft-peligro-oscuro);
+.btn-bloqueo-factura:hover {
+  background: #fdf6ec;
+  border-color: #e6c9a4;
+  color: #743d00;
+}
+
+.btn-bloqueo-factura--desbloquear {
+  border-color: #cfe7d6;
+  color: var(--ft-verde);
+}
+
+.btn-bloqueo-factura--desbloquear:hover {
+  background: #eef8f1;
+  border-color: #b3dcc0;
+  color: var(--ft-verde-oscuro);
+}
+
+.btn-bloqueo-factura:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .btn-detalle svg,
-.btn-eliminar-factura svg {
+.btn-bloqueo-factura svg {
   flex: none;
 }
 
@@ -1000,6 +1044,108 @@ body.body-formulario .facturacion-container {
   overflow-wrap: anywhere;
 }
 
+.detalle-bloqueo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border: 1px solid var(--ft-borde);
+  border-radius: 12px;
+  background: #fbf9fe;
+}
+
+.detalle-bloqueo--bloqueada {
+  border-color: #f0d7d9;
+  background: #fdf7f7;
+}
+
+.detalle-bloqueo-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.detalle-bloqueo-etiqueta {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ft-texto-tenue);
+}
+
+.detalle-bloqueo-linea {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.detalle-bloqueo .chip-bloqueo {
+  gap: 7px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+}
+
+.detalle-bloqueo .chip-bloqueo .chip-dot {
+  width: 7px;
+  height: 7px;
+}
+
+.detalle-bloqueo-nota {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ft-texto-suave);
+}
+
+.btn-bloqueo-detalle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex: none;
+  padding: 9px 14px;
+  border: 1px solid #f0dcc2;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ft-ambar);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-bloqueo-detalle:hover {
+  background: #fdf6ec;
+  border-color: #e6c9a4;
+  color: #743d00;
+}
+
+.btn-bloqueo-detalle--desbloquear {
+  border-color: #cfe7d6;
+  color: var(--ft-verde);
+}
+
+.btn-bloqueo-detalle--desbloquear:hover {
+  background: #eef8f1;
+  border-color: #b3dcc0;
+  color: var(--ft-verde-oscuro);
+}
+
+.btn-bloqueo-detalle:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-bloqueo-detalle svg {
+  flex: none;
+}
+
 .detalle-montos {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1331,12 +1477,12 @@ select:focus-visible {
   }
 
   .tabla-facturas .celda-acciones .btn-detalle,
-  .tabla-facturas .celda-acciones .btn-eliminar-factura {
+  .tabla-facturas .celda-acciones .btn-bloqueo-factura {
     padding: 7px 9px;
   }
 
   .tabla-facturas .celda-acciones .btn-detalle span,
-  .tabla-facturas .celda-acciones .btn-eliminar-factura span {
+  .tabla-facturas .celda-acciones .btn-bloqueo-factura span {
     display: none;
   }
 }
@@ -1428,16 +1574,16 @@ select:focus-visible {
   }
 
   .tabla-facturas .celda-acciones .btn-detalle,
-  .tabla-facturas .celda-acciones .btn-eliminar-factura {
+  .tabla-facturas .celda-acciones .btn-bloqueo-factura {
     padding: 7px 12px;
   }
 
   .tabla-facturas .celda-acciones .btn-detalle span,
-  .tabla-facturas .celda-acciones .btn-eliminar-factura span {
+  .tabla-facturas .celda-acciones .btn-bloqueo-factura span {
     display: inline;
   }
 
-  .tabla-facturas td.celda-acciones .btn-eliminar-factura {
+  .tabla-facturas td.celda-acciones .btn-bloqueo-factura {
     margin-left: 6px;
   }
 
@@ -1590,10 +1736,14 @@ select:focus-visible {
   }
 
   .tabla-facturas td.celda-acciones .btn-detalle,
-  .tabla-facturas td.celda-acciones .btn-eliminar-factura {
+  .tabla-facturas td.celda-acciones .btn-bloqueo-factura {
     flex: 1;
     justify-content: center;
     margin-left: 0;
+  }
+
+  .btn-bloqueo-detalle {
+    width: 100%;
   }
 
   .estado-vacio {
