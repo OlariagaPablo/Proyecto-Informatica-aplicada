@@ -7,54 +7,80 @@
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
 </head>
-<body>
-  <div class="clientes-container">
-    <div class="clientes-header">
-      <button class="btn-volver" onclick="window.history.back()">⟵</button>
-      <h1>Modificar Producto</h1>
-    </div>
+<body class="body-formulario">
+  <div class="clientes-container clientes-container--form">
+    <header class="clientes-header">
+      <div class="header-titulo">
+        <button id="volver-inventario" class="btn-volver" type="button" aria-label="Volver a inventario" title="Volver a inventario">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5"></path>
+            <path d="m12 19-7-7 7-7"></path>
+          </svg>
+        </button>
+        <div class="header-texto">
+          <h1>Modificar producto</h1>
+          <p class="subtitulo">Actualizá los datos o gestioná el producto</p>
+        </div>
+      </div>
+    </header>
 
-    <form id="form-modificar-producto" class="form-cliente" novalidate>
-      <div id="mensaje-error-duplicado" style="color: red; display: none; margin-bottom: 15px;"></div>
+    <main>
+      <form id="form-modificar-producto" class="form-cliente" novalidate>
+        <div id="mensaje-error-duplicado" class="error-notification" role="alert"></div>
+
         <div class="campo">
+          <label for="mod-nombre">Nombre</label>
           <input type="text" id="mod-nombre" placeholder="Nombre">
           <span class="error-msg" id="err-mod-nombre">Ingresá un nombre válido (mínimo 2 caracteres).</span>
         </div>
+
         <div class="campo">
+          <label for="mod-tipo">Tipo de producto</label>
           <select id="mod-tipo" class="select-tipo">
-        <option value="">Seleccione un Tipo</option>
-      </select>
+            <option value="">Seleccione un Tipo</option>
+          </select>
           <span class="error-msg" id="err-mod-tipo">Elegí el tipo de producto.</span>
         </div>
+
         <div class="campo">
+          <label for="mod-potencia">Potencia (W)</label>
           <input type="number" id="mod-potencia" placeholder="Potencia (W)" step="1">
           <span class="error-msg" id="err-mod-potencia">La potencia de un panel debe ser un número mayor a 0.</span>
         </div>
+
         <div class="campo">
+          <label for="mod-precio">Precio</label>
           <input type="number" id="mod-precio" placeholder="Precio" step="0.01">
           <span class="error-msg" id="err-mod-precio">El precio debe ser un número no negativo.</span>
         </div>
+
         <div class="campo">
+          <label for="mod-stock">Stock</label>
           <input type="number" id="mod-stock" placeholder="Stock">
           <span class="error-msg" id="err-mod-stock">El stock debe ser un número entero no negativo.</span>
         </div>
+
         <div class="campo">
+          <label for="mod-proveedor">Proveedor</label>
           <select id="mod-proveedor" class="select-proveedor">
-        <option value="">Seleccione un Proveedor</option>
-      </select>
+            <option value="">Seleccione un Proveedor</option>
+          </select>
           <span class="error-msg" id="err-mod-proveedor">Elegí el proveedor.</span>
         </div>
+
         <div class="campo">
+          <label for="mod-umbral-minimo">Umbral mínimo</label>
           <input type="number" id="mod-umbral-minimo" placeholder="Umbral Mínimo">
           <span class="error-msg" id="err-mod-umbral-minimo">El umbral debe ser un número entero no negativo.</span>
         </div>
 
-      <div class="form-botones">
-        <button type="button" class="btn-cancelar" onclick="window.history.back()">Cancelar</button>
-        <button type="button" class="btn-cancelar" id="btn-eliminar">Eliminar</button>
-        <button type="button" class="btn-guardar" id="btn-guardar">Guardar Cambios</button>
-      </div>
-    </form>
+        <div class="form-botones">
+          <button type="button" class="btn-cancelar" id="btn-cancelar">Cancelar</button>
+          <button type="button" class="btn-peligro" id="btn-eliminar">Eliminar</button>
+          <button type="button" class="btn-guardar" id="btn-guardar">Guardar cambios</button>
+        </div>
+      </form>
+    </main>
   </div>
 </body>
 </html>

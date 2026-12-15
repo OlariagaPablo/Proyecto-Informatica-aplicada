@@ -12,8 +12,13 @@ document.getElementById("btn-add-producto")?.addEventListener("click", () => {
   window.location.href = "agregarProducto.html";
 });
 
-// Botón "Cancelar" en agregarProducto.html -> vuelve a la lista
+// Botón "Cancelar" en agregarProducto.html y modificarProducto.html -> vuelve a la lista
 document.getElementById("btn-cancelar")?.addEventListener("click", () => {
+  window.location.href = "inventario.html";
+});
+
+// Flecha de volver de los formularios -> vuelve a la lista
+document.getElementById("volver-inventario")?.addEventListener("click", () => {
   window.location.href = "inventario.html";
 });
 
@@ -144,7 +149,13 @@ function validarCampoProducto(campo, ids, exigirProveedor) {
     limpiarEstadoCampo(id);
     return true;
   }
-  const valido = REGLAS_PRODUCTO[campo](String(input.value ?? '').trim());
+  // El umbral es opcional: vacío queda neutro, sin verde ni rojo.
+  const valor = String(input.value ?? '').trim();
+  if (campo === 'umbral' && valor === '') {
+    limpiarEstadoCampo(id);
+    return true;
+  }
+  const valido = REGLAS_PRODUCTO[campo](valor);
   valido ? setValidCampo(id) : setErrorCampo(id);
   return valido;
 }
@@ -715,7 +726,7 @@ async function updateProducto() {
 
   try {
     await window.inventarioAPI.updateProducto(id, productoActualizado);
-    window.history.back();
+    window.location.href = "inventario.html";
   } catch (error) {
     console.error("Error al actualizar producto:", error);
     const msg = mensajeDeError(error);
