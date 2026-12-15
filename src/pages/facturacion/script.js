@@ -7,6 +7,10 @@ document.getElementById("home")?.addEventListener("click", () => {
   window.location.href = "../../index.html";
 });
 
+document.getElementById("home-facturacion")?.addEventListener("click",()=> {
+  window.location.href = "facturacion.html"
+})
+
 // Botón "+ Agregar" -> va a agregarFacturacion.html
 document.getElementById("btn-add-factura")?.addEventListener("click", () => {
   window.location.href = "agregarFacturacion.html";
