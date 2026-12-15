@@ -7,48 +7,78 @@
   <link rel="stylesheet" href="./style.css">
   <script src="script.js" defer></script>
 </head>
-<body>
-    <div class="proyectos-container">
-        <div class="proyectos-header">
-        <button class="btn-volver" onclick="window.location.href='proyecto.html'">⟵</button>
-        <h1>Modificar Proyecto</h1>
-    </div>
+<body class="body-formulario">
+  <div class="proyectos-container proyectos-container--form">
+    <header class="proyectos-header">
+      <div class="header-titulo">
+        <button id="volver-proyectos" class="btn-volver" type="button" aria-label="Volver a proyectos" title="Volver a proyectos">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5"></path>
+            <path d="m12 19-7-7 7-7"></path>
+          </svg>
+        </button>
+        <div class="header-texto">
+          <h1>Modificar proyecto</h1>
+          <p class="subtitulo">Actualizá los datos o gestioná el proyecto</p>
+        </div>
+      </div>
+    </header>
 
-    <form class="form-proyecto">
-        <label for="mod-cliente">Cliente</label>
-        <select id="mod-cliente" required>
-            <option value="">Elegir Cliente</option>
-        </select>
+    <main>
+      <form id="form-modificar-proyecto" class="form-proyecto">
+        <div id="mensaje-error" class="error-notification" role="alert"></div>
 
-        <label for="mod-tipo">Tipo de Proyecto</label>
-        <input type="text" id="mod-tipo" placeholder="Tipo de proyecto" required>
+        <div class="campo">
+          <label for="mod-cliente">Cliente</label>
+          <select id="mod-cliente" required>
+            <option value="">Elegir cliente</option>
+          </select>
+        </div>
 
-        <label for="mod-direccion">Dirección</label>
-        <input type="text" id="mod-direccion" placeholder="Dirección del proyecto" required>
+        <div class="campo">
+          <label for="mod-tipo">Tipo de proyecto</label>
+          <input type="text" id="mod-tipo" placeholder="Ej.: Instalación de paneles solares" required>
+        </div>
 
-        <label for="mod-costo">Costo total ($)</label>
-        <input type="number" id="mod-costo" placeholder="Costo total" min="0" required>
+        <div class="campo">
+          <label for="mod-direccion">Dirección</label>
+          <input type="text" id="mod-direccion" placeholder="Calle, número, ciudad" required>
+        </div>
 
-        <label for="mod-duracion">Duración (días)</label>
-        <input type="number" id="mod-duracion" placeholder="Duración en días" min="0" required>
+        <div class="campo">
+          <label for="mod-costo">Costo total ($)</label>
+          <input type="number" id="mod-costo" placeholder="Ej.: 1500000" min="0" required>
+        </div>
 
-        <label for="mod-fecha">Fecha</label>
-        <input type="date" id="mod-fecha" required>
+        <div class="campo">
+          <label for="mod-duracion">Duración (días)</label>
+          <input type="number" id="mod-duracion" placeholder="Ej.: 30" min="0" required>
+        </div>
 
-        <label for="mod-codigo">Código</label>
-        <input type="text" id="mod-codigo" placeholder="Código del proyecto">
+        <div class="campo">
+          <label for="mod-fecha">Fecha</label>
+          <input type="date" id="mod-fecha" required>
+        </div>
 
-        <label>Empleados asignados</label>
-        <div id="mod-empleados-checkboxes" class="checkboxes-lista">
-          <!-- script.js llena esto y marca los que ya estén asignados -->
+        <div class="campo">
+          <label for="mod-codigo">Código</label>
+          <input type="text" id="mod-codigo" placeholder="Código del proyecto">
+        </div>
+
+        <div class="campo">
+          <label id="mod-empleados-label">Empleados asignados</label>
+          <div id="mod-empleados-checkboxes" class="checkboxes-lista" role="group" aria-labelledby="mod-empleados-label">
+            <!-- script.js llena esto y marca los que ya estén asignados -->
+          </div>
         </div>
 
         <div class="form-botones">
-            <button type="button" class="btn-cancelar" onclick="window.location.href='proyecto.html'">Cancelar</button>
-            <button type="button" class="btn-cancelar" id="btn-eliminar">Eliminar</button>
-            <button type="button" class="btn-guardar" id="btn-guardar">Guardar Cambios</button>
+          <button type="button" class="btn-cancelar" id="btn-cancelar-modificar">Cancelar</button>
+          <button type="button" class="btn-peligro" id="btn-eliminar">Eliminar</button>
+          <button type="button" class="btn-guardar" id="btn-guardar">Guardar cambios</button>
         </div>
-    </form>
-    </div>
+      </form>
+    </main>
+  </div>
 </body>
 </html>
