@@ -789,16 +789,22 @@ function actualizarCampoPotencia(selectId, potenciaInputId) {
   if (!esPanel) inputPotencia.value = '';
 }
 
-// Carga los proveedores en el menú desplegable del formulario
+// Carga los proveedores activos en el menú desplegable del formulario. Si el
+// producto ya tenía un proveedor inactivo, se agrega la opción marcada como
+// "(inactivo)" y queda seleccionada para no perder la referencia al guardar.
 async function cargarProveedoresEnSelect(selectElement, idSeleccionado = null) {
   try {
     const proveedores = await window.proveedorAPI.getProveedores();
     selectElement.innerHTML = '<option value="">Seleccione un Proveedor</option>';
     proveedores.forEach(proveedor => {
+      const inactivo = Number(proveedor.activo) === 0;
+      const esSeleccionado = !!idSeleccionado && proveedor.id_proveedor == idSeleccionado;
+      if (inactivo && !esSeleccionado) return;
+
       const option = document.createElement('option');
       option.value = proveedor.id_proveedor;
-      option.textContent = proveedor.nombre;
-      if (idSeleccionado && proveedor.id_proveedor == idSeleccionado) {
+      option.textContent = inactivo ? `${proveedor.nombre} (inactivo)` : proveedor.nombre;
+      if (esSeleccionado) {
         option.selected = true;
       }
       selectElement.appendChild(option);
