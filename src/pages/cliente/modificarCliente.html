@@ -7,62 +7,76 @@
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
 </head>
-<body>
-  <div class="clientes-container">
-    
-    <!-- Encabezado -->
-    <div class="clientes-header">
-      <button class="btn-volver" onclick="window.history.back()">⟵</button>
-      <h1>Modificar Cliente</h1>
-    </div>
-
-    <!-- Formulario Modificar Cliente -->
-    <form id="form-modificar-cliente" class="form-cliente" novalidate>
-      <div id="mensaje-error-duplicado" class="error-notification"></div>
-
-      <div class="campo">
-        <input type="text" id="mod-nombre" placeholder="Nombre" class="mod-nombre">
-        <span class="error-msg" id="err-mod-nombre">Ingresá un nombre válido (mínimo 2 letras).</span>
+<body class="body-formulario">
+  <div class="clientes-container clientes-container--form">
+    <header class="clientes-header">
+      <div class="header-titulo">
+        <button id="volver-clientes" class="btn-volver" type="button" aria-label="Volver a clientes" title="Volver a clientes">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5"></path>
+            <path d="m12 19-7-7 7-7"></path>
+          </svg>
+        </button>
+        <div class="header-texto">
+          <h1>Modificar cliente</h1>
+          <p class="subtitulo">Actualizá los datos o gestioná el estado del cliente</p>
+        </div>
       </div>
+    </header>
 
-      <div class="campo">
-        <input type="text" id="mod-apellido" placeholder="Apellido" class="mod-apellido">
-        <span class="error-msg" id="err-mod-apellido">Ingresá un apellido válido (1 a 50 letras).</span>
-      </div>
+    <main>
+      <form id="form-modificar-cliente" class="form-cliente" novalidate>
+        <div id="mensaje-error-duplicado" class="error-notification" role="alert"></div>
 
-      <div class="campo">
-        <input type="text" id="mod-documento" placeholder="Documento" class="mod-documento">
-        <span class="error-msg" id="err-mod-documento">Ingresá un DNI válido (7 u 8 dígitos).</span>
-      </div>
+        <div class="campo">
+          <label for="mod-nombre">Nombre</label>
+          <input type="text" id="mod-nombre" placeholder="Ej.: Juan" class="mod-nombre" autocomplete="given-name">
+          <span class="error-msg" id="err-mod-nombre">Ingresá un nombre válido (mínimo 2 letras).</span>
+        </div>
 
-      <div class="campo">
-        <input type="text" id="mod-direccion" placeholder="Dirección" class="mod-direccion">
-        <span class="error-msg" id="err-mod-direccion">Ingresá una dirección válida (mínimo 3 caracteres).</span>
-      </div>
+        <div class="campo">
+          <label for="mod-apellido">Apellido</label>
+          <input type="text" id="mod-apellido" placeholder="Ej.: Pérez" class="mod-apellido" autocomplete="family-name">
+          <span class="error-msg" id="err-mod-apellido">Ingresá un apellido válido (1 a 50 letras).</span>
+        </div>
 
-      <div class="campo">
-        <input type="text" id="mod-telefono" placeholder="Teléfono" class="mod-telefono">
-        <span class="error-msg" id="err-mod-telefono">Ingresá un teléfono válido (7 a 15 dígitos).</span>
-      </div>
+        <div class="campo">
+          <label for="mod-documento">Documento</label>
+          <input type="text" id="mod-documento" placeholder="7 u 8 dígitos" class="mod-documento" inputmode="numeric" autocomplete="off">
+          <span class="error-msg" id="err-mod-documento">Ingresá un DNI válido (7 u 8 dígitos).</span>
+        </div>
 
-      <div class="campo">
-        <input type="email" id="mod-email" placeholder="Correo electrónico" class="mod-email">
-        <span class="error-msg" id="err-mod-email">Ingresá un correo electrónico válido.</span>
-      </div>
+        <div class="campo">
+          <label for="mod-direccion">Dirección</label>
+          <input type="text" id="mod-direccion" placeholder="Calle, número, ciudad" class="mod-direccion" autocomplete="street-address">
+          <span class="error-msg" id="err-mod-direccion">Ingresá una dirección válida (mínimo 3 caracteres).</span>
+        </div>
 
-      <div class="campo">
-        <input type="text" id="mod-codigo_postal" placeholder="Código Postal" class="mod-codigo_postal">
-        <span class="error-msg" id="err-mod-codigo_postal">Ingresá un código postal válido (4 a 10 dígitos).</span>
-      </div>
+        <div class="campo">
+          <label for="mod-telefono">Teléfono</label>
+          <input type="text" id="mod-telefono" placeholder="Ej.: 1100000000" class="mod-telefono" inputmode="tel" autocomplete="tel">
+          <span class="error-msg" id="err-mod-telefono">Ingresá un teléfono válido (7 a 15 dígitos).</span>
+        </div>
 
-      <!-- Botones -->
-      <div class="form-botones">
-        <button type="button" class="btn-cancelar" onclick="window.history.back()">Cancelar</button>
-        <button type="button" class="btn-desactivar" id="btn-eliminar">Desactivar</button>
-        <button type="submit" class="btn-guardar" id="btn-guardar">Guardar Cambios</button>
-      </div>
-    </form>
+        <div class="campo">
+          <label for="mod-email">Correo electrónico</label>
+          <input type="email" id="mod-email" placeholder="nombre@correo.com" class="mod-email" autocomplete="email">
+          <span class="error-msg" id="err-mod-email">Ingresá un correo electrónico válido.</span>
+        </div>
 
+        <div class="campo">
+          <label for="mod-codigo_postal">Código postal</label>
+          <input type="text" id="mod-codigo_postal" placeholder="Ej.: 1000" class="mod-codigo_postal" inputmode="numeric" autocomplete="postal-code">
+          <span class="error-msg" id="err-mod-codigo_postal">Ingresá un código postal válido (4 a 10 dígitos).</span>
+        </div>
+
+        <div class="form-botones">
+          <button type="button" class="btn-cancelar" id="btn-cancelar-modificar">Cancelar</button>
+          <button type="button" class="btn-desactivar" id="btn-eliminar">Desactivar</button>
+          <button type="submit" class="btn-guardar" id="btn-guardar">Guardar cambios</button>
+        </div>
+      </form>
+    </main>
   </div>
 </body>
 </html>

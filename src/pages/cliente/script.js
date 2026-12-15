@@ -18,6 +18,16 @@ document.getElementById("btn-cancelar")?.addEventListener("click", () => {
   window.location.href = "cliente.html";
 });
 
+// Botón de volver de los formularios de cliente -> vuelve al listado
+document.getElementById("volver-clientes")?.addEventListener("click", () => {
+  window.location.href = "cliente.html";
+});
+
+// Botón "Cancelar" en modificarCliente.html -> vuelve a la lista
+document.getElementById("btn-cancelar-modificar")?.addEventListener("click", () => {
+  window.location.href = "cliente.html";
+});
+
 // Cliente cargado en modificarCliente.html (para saber si está activo)
 let clienteActual = null;
 
