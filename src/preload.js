@@ -22,7 +22,8 @@ contextBridge.exposeInMainWorld("proveedorAPI", {
     getProveedorById: (id) => ipcRenderer.invoke("get-proveedor-by-id", id),
     addProveedor: (proveedor) => ipcRenderer.invoke("add-proveedor", proveedor),
     updateProveedor: (id, data) => ipcRenderer.invoke("update-proveedor", id, data),
-    deleteProveedor: (id) => ipcRenderer.invoke("delete-proveedor", id)
+    desactivarProveedor: (id) => ipcRenderer.invoke("desactivar-proveedor", id),
+    reactivarProveedor: (id) => ipcRenderer.invoke("reactivar-proveedor", id)
 });
 
 // Funciones para la gestión de Inventario (¡NUEVO!)
