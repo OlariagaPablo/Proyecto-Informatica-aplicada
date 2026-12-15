@@ -855,6 +855,349 @@ body {
   border: 0;
 }
 
+/* ==== FORMULARIOS DE CLIENTE (alta y modificación) ==== */
+/* Scopeado a body.body-formulario para no alterar el listado ni la baja. */
+
+.body-formulario {
+  --lc-violeta: #7b1fa2;
+  --lc-violeta-oscuro: #641483;
+  --lc-texto: #241c2f;
+  --lc-texto-suave: #6f6680;
+  --lc-texto-tenue: #726a7e;
+  --lc-borde: #ece6f3;
+  --lc-borde-fuerte: #ddd2e9;
+  --lc-fondo: #f7f4fb;
+  --lc-superficie: #ffffff;
+
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 28px 20px;
+  font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  color: var(--lc-texto);
+  background:
+    radial-gradient(1100px 380px at 50% -140px, rgba(123, 31, 162, 0.08), transparent 70%),
+    var(--lc-fondo);
+}
+
+.body-formulario *,
+.body-formulario *::before,
+.body-formulario *::after {
+  box-sizing: border-box;
+}
+
+.body-formulario .clientes-container {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 26px 30px 30px;
+  background: var(--lc-superficie);
+  border: 1px solid var(--lc-borde);
+  border-radius: 20px;
+  box-shadow: 0 18px 45px rgba(43, 20, 70, 0.07);
+}
+
+.body-formulario .clientes-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.body-formulario .header-titulo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.body-formulario .header-texto {
+  min-width: 0;
+}
+
+.body-formulario .clientes-header h1 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+  color: var(--lc-texto);
+}
+
+.body-formulario .subtitulo {
+  margin: 3px 0 0;
+  font-size: 13.5px;
+  line-height: 1.35;
+  color: var(--lc-texto-suave);
+}
+
+.body-formulario .btn-volver {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--lc-borde);
+  border-radius: 50%;
+  background: #f6f1fb;
+  color: var(--lc-violeta);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.body-formulario .btn-volver:hover {
+  background: #efe4f8;
+  border-color: var(--lc-borde-fuerte);
+  transform: translateX(-1px);
+}
+
+.body-formulario main {
+  min-width: 0;
+}
+
+.body-formulario .form-cliente {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 6px;
+}
+
+.body-formulario .form-cliente .campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.body-formulario .form-cliente label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #453c53;
+}
+
+.body-formulario .form-cliente input {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 13px;
+  border: 1px solid var(--lc-borde-fuerte);
+  border-radius: 10px;
+  background: #fbfafd;
+  color: var(--lc-texto);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.body-formulario .form-cliente input::placeholder {
+  color: var(--lc-texto-tenue);
+}
+
+.body-formulario .form-cliente input:focus {
+  background: #fff;
+  border-color: var(--lc-violeta);
+  box-shadow: 0 0 0 3px rgba(123, 31, 162, 0.12);
+}
+
+.body-formulario .form-cliente input.error {
+  border-color: #e53e3e;
+  box-shadow: 0 0 0 3px rgba(229, 62, 62, 0.15);
+  animation: shake 0.3s ease;
+}
+
+.body-formulario .form-cliente input.valid {
+  border-color: #38a169;
+  box-shadow: 0 0 0 3px rgba(56, 161, 105, 0.12);
+}
+
+.body-formulario .error-msg {
+  display: none;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 1px;
+  font-size: 0.82rem;
+  color: #e53e3e;
+  font-weight: 500;
+}
+
+.body-formulario .error-msg.visible {
+  display: flex;
+  animation: fadeIn 0.2s ease;
+}
+
+.body-formulario .error-msg::before {
+  content: "⚠";
+  font-size: 0.9rem;
+}
+
+.body-formulario .error-notification {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border: 1px solid #e6b4b4;
+  border-radius: 10px;
+  background-color: #fce4e4;
+  color: #c00000;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.body-formulario .error-notification::before {
+  content: "⚠";
+  flex-shrink: 0;
+  margin-right: 0;
+  font-size: 1.1em;
+}
+
+.body-formulario .error-notification.aviso-ok {
+  background-color: #e8f5e9;
+  color: #1b5e20;
+  border-color: #b7dfc0;
+}
+
+.body-formulario .error-notification.aviso-ok::before {
+  content: "✓";
+}
+
+.body-formulario .form-botones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.body-formulario .btn-cancelar,
+.body-formulario .btn-guardar,
+.body-formulario .btn-desactivar,
+.body-formulario .btn-reactivar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 18px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.body-formulario .btn-cancelar {
+  border: 1px solid var(--lc-borde-fuerte);
+  background: #fff;
+  color: #5c4a70;
+}
+
+.body-formulario .btn-cancelar:hover {
+  background: #f7f0fc;
+  border-color: #cfbde1;
+  color: var(--lc-violeta);
+}
+
+.body-formulario .btn-guardar {
+  border: none;
+  background: var(--lc-violeta);
+  color: #fff;
+  box-shadow: 0 6px 14px rgba(123, 31, 162, 0.24);
+}
+
+.body-formulario .btn-guardar:hover {
+  background: var(--lc-violeta-oscuro);
+  box-shadow: 0 8px 18px rgba(123, 31, 162, 0.3);
+}
+
+.body-formulario .btn-desactivar {
+  border: 1px solid #f0dcc2;
+  background: #fff;
+  color: #8d4b00;
+}
+
+.body-formulario .btn-desactivar:hover {
+  background: #fdf6ec;
+  border-color: #e6c9a4;
+  color: #743d00;
+}
+
+.body-formulario .btn-reactivar {
+  border: 1px solid #cfe7d6;
+  background: #fff;
+  color: #197a44;
+}
+
+.body-formulario .btn-reactivar:hover {
+  background: #eef8f1;
+  border-color: #b3dcc0;
+  color: #135f35;
+}
+
+.body-formulario .btn-cancelar:disabled,
+.body-formulario .btn-guardar:disabled,
+.body-formulario .btn-desactivar:disabled,
+.body-formulario .btn-reactivar:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.body-formulario button:focus-visible,
+.body-formulario input:focus-visible {
+  outline: 2px solid var(--lc-violeta);
+  outline-offset: 2px;
+}
+
+.body-formulario .form-cliente input:focus-visible {
+  outline: none;
+}
+
+@media (max-width: 720px) {
+  .body-formulario .clientes-container {
+    padding: 22px 20px 24px;
+  }
+}
+
+@media (max-width: 480px) {
+  .body-formulario {
+    padding: 12px;
+  }
+
+  .body-formulario .clientes-container {
+    padding: 18px 16px 20px;
+    border-radius: 16px;
+  }
+
+  .body-formulario .clientes-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .body-formulario .header-titulo {
+    gap: 12px;
+  }
+
+  .body-formulario .clientes-header h1 {
+    font-size: 22px;
+  }
+
+  .body-formulario .form-botones {
+    flex-direction: column;
+  }
+
+  .body-formulario .form-botones .btn-cancelar,
+  .body-formulario .form-botones .btn-guardar,
+  .body-formulario .form-botones .btn-desactivar,
+  .body-formulario .form-botones .btn-reactivar {
+    width: 100%;
+  }
+}
+
 /* Responsive */
 @media (max-width: 900px) {
   .tabla-clientes .col-direccion {
