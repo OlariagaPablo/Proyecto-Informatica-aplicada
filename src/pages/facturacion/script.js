@@ -1219,6 +1219,23 @@ function mostrarErrorCampoFactura(idCampo, visible) {
   if (error) error.classList.toggle("visible", !!visible);
 }
 
+const MSG_FECHA_FACTURA = "Seleccioná la fecha de la factura.";
+
+// El alta de factura solo acepta la fecha del día: no se pueden emitir
+// facturas con fecha pasada ni futura.
+function mostrarErrorFechaFactura(mensaje) {
+  const error = document.getElementById("err-fecha-factura");
+  if (error) error.textContent = mensaje || MSG_FECHA_FACTURA;
+  mostrarErrorCampoFactura("fecha-factura", true);
+}
+
+function aplicarRangoFechaFactura(fechaInput) {
+  if (!fechaInput) return;
+  const hoy = hoyISO();
+  fechaInput.min = hoy;
+  fechaInput.max = hoy;
+}
+
 function limpiarErroresCamposFactura() {
   mostrarErrorCampoFactura("proyecto-factura", false);
   mostrarErrorCampoFactura("fecha-factura", false);
@@ -1346,15 +1363,27 @@ async function crearFactura() {
   const fecha = (fechaInput?.value || "").trim();
 
   let valido = true;
+  let primerInvalido = null;
   if (!idProyecto) {
     mostrarErrorCampoFactura("proyecto-factura", true);
+    primerInvalido = selectProyecto;
     valido = false;
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
-    mostrarErrorCampoFactura("fecha-factura", true);
+    mostrarErrorFechaFactura(MSG_FECHA_FACTURA);
+    if (!primerInvalido) primerInvalido = fechaInput;
+    valido = false;
+  } else if (fecha !== hoyISO()) {
+    mostrarErrorFechaFactura(
+      `La fecha de la factura debe ser la de hoy (${formatearFecha(hoyISO())}).`
+    );
+    if (!primerInvalido) primerInvalido = fechaInput;
     valido = false;
   }
-  if (!valido) return;
+  if (!valido) {
+    primerInvalido?.focus();
+    return;
+  }
 
   const btnGuardar = document.getElementById("btn-guardar");
   if (btnGuardar) btnGuardar.disabled = true;
@@ -1373,8 +1402,16 @@ function initFormAgregarFactura() {
   const form = document.getElementById("form-agregar-factura");
   const fechaInput = document.getElementById("fecha-factura");
   if (fechaInput && !fechaInput.value) fechaInput.value = hoyISO();
+  aplicarRangoFechaFactura(fechaInput);
 
-  fechaInput?.addEventListener("input", () => mostrarErrorCampoFactura("fecha-factura", false));
+  // Si la app quedó abierta y cambió el día, el rango se actualiza al enfocar.
+  fechaInput?.addEventListener("focus", () => aplicarRangoFechaFactura(fechaInput));
+
+  fechaInput?.addEventListener("input", () => {
+    const error = document.getElementById("err-fecha-factura");
+    if (error) error.textContent = MSG_FECHA_FACTURA;
+    mostrarErrorCampoFactura("fecha-factura", false);
+  });
 
   form?.addEventListener("submit", (e) => {
     e.preventDefault();
