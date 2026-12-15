@@ -93,7 +93,7 @@ export async function initDatabase(electronApp = app) {
   await migrarProductoActivo(db);
   await migrarIndiceProductoActivo(db);
   await migrarProveedorActivo(db);
-  await migrarFacturacionBloqueada(db);
+  await migrarFacturacionEnBorrador(db);
 
   return db;
 }
@@ -284,9 +284,11 @@ function migrarProveedorActivo(database) {
   });
 }
 
-// Migración idempotente: agrega Facturacion.bloqueada a bases creadas antes
-// del bloqueo manual. Las facturas existentes quedan activas (bloqueada = 0).
-function migrarFacturacionBloqueada(database) {
+// Migración idempotente: agrega Facturacion.en_borrador a bases creadas antes
+// del flujo de borradores. Las facturas existentes quedan activas
+// (en_borrador = 0). Si la base viene de la versión con Facturacion.bloqueada,
+// se conserva el estado pasando esas facturas a borrador.
+function migrarFacturacionEnBorrador(database) {
   return new Promise((resolve, reject) => {
     database.all('PRAGMA table_info(Facturacion)', (err, columnas) => {
       if (err) {
@@ -294,21 +296,41 @@ function migrarFacturacionBloqueada(database) {
         return;
       }
 
-      const yaExiste = (columnas || []).some((columna) => columna.name === 'bloqueada');
-      if (yaExiste) {
+      const nombres = (columnas || []).map((columna) => columna.name);
+      if (nombres.includes('en_borrador')) {
         resolve();
         return;
       }
 
+      const teniaBloqueada = nombres.includes('bloqueada');
       database.run(
-        'ALTER TABLE Facturacion ADD COLUMN bloqueada INTEGER NOT NULL DEFAULT 0 CHECK (bloqueada IN (0, 1))',
+        'ALTER TABLE Facturacion ADD COLUMN en_borrador INTEGER NOT NULL DEFAULT 0 CHECK (en_borrador IN (0, 1))',
         (alterErr) => {
           if (alterErr) {
             reject(alterErr);
             return;
           }
-          console.log('Migración aplicada: columna Facturacion.bloqueada agregada.');
-          resolve();
+
+          const finalizar = () => {
+            console.log('Migración aplicada: columna Facturacion.en_borrador agregada.');
+            resolve();
+          };
+
+          if (!teniaBloqueada) {
+            finalizar();
+            return;
+          }
+
+          database.run(
+            'UPDATE Facturacion SET en_borrador = CASE WHEN bloqueada = 1 THEN 1 ELSE 0 END',
+            (updateErr) => {
+              if (updateErr) {
+                reject(updateErr);
+                return;
+              }
+              finalizar();
+            }
+          );
         }
       );
     });
@@ -1579,7 +1601,7 @@ export const getFacturas = () => {
   return new Promise((resolve, reject) => {
     const database = getDbOrThrow();
     database.all(
-      `SELECT F.id_facturacion, F.fecha AS fecha_facturacion,
+      `SELECT F.id_facturacion, F.fecha AS fecha_facturacion, F.en_borrador,
               P.tipo AS tipo_proyecto, P.costo AS costo_proyecto,
               P.duracion AS duracion_dias, P.direccion AS ubicacion_proyecto,
               P.codigo AS codigo_proyecto,
@@ -1590,7 +1612,10 @@ export const getFacturas = () => {
        ORDER BY F.id_facturacion DESC`,
       (err, rows) => {
         if (err) reject(err);
-        else resolve(rows);
+        else resolve((rows || []).map((row) => ({
+          ...row,
+          en_borrador: row.en_borrador ? 1 : 0
+        })));
       }
     );
   });
@@ -1606,7 +1631,7 @@ export const getFacturasResumen = async () => {
   const rows = await dbAll(
     database,
     `SELECT F.id_facturacion, F.fecha AS fecha_facturacion,
-            F.id_proyecto, F.bloqueada,
+            F.id_proyecto, F.en_borrador,
             P.tipo AS tipo_proyecto, P.costo AS monto_proyecto,
             P.duracion AS duracion_dias, P.direccion AS ubicacion_proyecto,
             P.codigo AS codigo_proyecto,
@@ -1638,7 +1663,7 @@ export const getFacturasResumen = async () => {
     );
     return {
       ...row,
-      bloqueada: row.bloqueada ? 1 : 0,
+      en_borrador: row.en_borrador ? 1 : 0,
       monto_factura: totales.monto_facturado,
       total_items: totales.total_items,
       cantidad_items: Number(row.cantidad_items) || 0,
@@ -1648,39 +1673,46 @@ export const getFacturasResumen = async () => {
     };
   });
 
-  const cantidad = facturas.length;
+  // Los totales y contadores de facturación se calculan solo con las
+  // facturas activas: las que están en borrador no impactan en el resumen.
+  const activas = facturas.filter((f) => f.en_borrador === 0);
+  const cantidad = activas.length;
+  const borradores = facturas.length - cantidad;
   const totalFacturado = redondear2(
-    facturas.reduce((acc, f) => acc + f.monto_factura, 0)
+    activas.reduce((acc, f) => acc + f.monto_factura, 0)
   );
   const totalCobrado = redondear2(
-    facturas.reduce((acc, f) => acc + f.total_pagado, 0)
+    activas.reduce((acc, f) => acc + f.total_pagado, 0)
   );
   const saldoPendiente = redondear2(
-    facturas.reduce((acc, f) => acc + f.saldo_pendiente, 0)
+    activas.reduce((acc, f) => acc + f.saldo_pendiente, 0)
   );
 
   return {
     facturas,
     resumen: {
       cantidad,
+      borradores,
       total_facturado: totalFacturado,
       total_cobrado: totalCobrado,
       saldo_pendiente: saldoPendiente,
       promedio: cantidad > 0 ? redondear2(totalFacturado / cantidad) : 0,
-      pagadas: facturas.filter((f) => f.estado_cobro === 'pagada').length,
-      parciales: facturas.filter((f) => f.estado_cobro === 'parcial').length,
-      pendientes: facturas.filter((f) => f.estado_cobro === 'pendiente').length
+      pagadas: activas.filter((f) => f.estado_cobro === 'pagada').length,
+      parciales: activas.filter((f) => f.estado_cobro === 'parcial').length,
+      pendientes: activas.filter((f) => f.estado_cobro === 'pendiente').length
     }
   };
 };
 
-// Las facturas no se eliminan: solo se bloquean o desbloquean manualmente.
-// El bloqueo es una marca de estado y no impide gestionar ítems ni pagos.
-export const setFacturaBloqueada = async (id_facturacion, bloqueada) => {
+// Las facturas no se eliminan directamente: primero pasan a borrador
+// (ocultas del listado principal y de los totales) y desde ahí se pueden
+// restaurar o eliminar definitivamente. El borrador no impide gestionar
+// ítems ni pagos.
+export const setFacturaEnBorrador = async (id_facturacion, en_borrador) => {
   const database = getDbOrThrow();
 
-  if (bloqueada !== true && bloqueada !== false && bloqueada !== 1 && bloqueada !== 0) {
-    throw new Error('El estado de bloqueo no es válido.');
+  if (en_borrador !== true && en_borrador !== false && en_borrador !== 1 && en_borrador !== 0) {
+    throw new Error('El estado de borrador no es válido.');
   }
 
   const id = Number(id_facturacion);
@@ -1695,14 +1727,46 @@ export const setFacturaBloqueada = async (id_facturacion, bloqueada) => {
   );
   if (!factura) throw new Error('La factura no existe.');
 
-  const valor = bloqueada === true || bloqueada === 1 ? 1 : 0;
+  const valor = en_borrador === true || en_borrador === 1 ? 1 : 0;
   await dbRun(
     database,
-    'UPDATE Facturacion SET bloqueada = ? WHERE id_facturacion = ?',
+    'UPDATE Facturacion SET en_borrador = ? WHERE id_facturacion = ?',
     [valor, id]
   );
 
-  return { id_facturacion: id, bloqueada: valor };
+  return { id_facturacion: id, en_borrador: valor };
+};
+
+// Eliminación definitiva: solo se permite sobre facturas que ya están en
+// borrador. Los ítems y pagos asociados se eliminan en cascada (FK activas).
+export const eliminarFacturaDefinitiva = async (id_facturacion) => {
+  const database = getDbOrThrow();
+
+  const id = Number(id_facturacion);
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new Error('La factura no existe.');
+  }
+
+  const factura = await dbGet(
+    database,
+    'SELECT id_facturacion, en_borrador FROM Facturacion WHERE id_facturacion = ?',
+    [id]
+  );
+  if (!factura) throw new Error('La factura no existe.');
+  if (Number(factura.en_borrador) !== 1) {
+    throw new Error('Primero enviá la factura a borrador para poder eliminarla definitivamente.');
+  }
+
+  const resultado = await dbRun(
+    database,
+    'DELETE FROM Facturacion WHERE id_facturacion = ? AND en_borrador = 1',
+    [id]
+  );
+  if (!resultado.changes) {
+    throw new Error('La factura no existe o ya no está en borrador.');
+  }
+
+  return { id_facturacion: id, changes: resultado.changes };
 };
 
  
@@ -1914,7 +1978,7 @@ export const getFacturaDetalle = async (id_facturacion) => {
 
   const factura = await dbGet(
     database,
-    `SELECT F.id_facturacion, F.fecha, F.id_proyecto, F.bloqueada,
+    `SELECT F.id_facturacion, F.fecha, F.id_proyecto, F.en_borrador,
             P.tipo AS tipo_proyecto, P.codigo AS codigo_proyecto,
             P.costo AS costo_presupuestado, P.direccion AS ubicacion_proyecto,
             C.nombre AS cliente_nombre, C.apellido AS cliente_apellido,
@@ -1954,7 +2018,7 @@ export const getFacturaDetalle = async (id_facturacion) => {
 
   return {
     ...factura,
-    bloqueada: factura.bloqueada ? 1 : 0,
+    en_borrador: factura.en_borrador ? 1 : 0,
     items,
     pagos,
     monto_facturado: totales.monto_facturado,

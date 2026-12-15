@@ -99,14 +99,14 @@ function claseEstado(estado) {
   return ETIQUETAS_ESTADO[estado] ? estado : "pendiente";
 }
 
-function facturaEstaBloqueada(factura) {
-  return Number(factura?.bloqueada) === 1 || factura?.bloqueada === true;
+function facturaEstaEnBorrador(factura) {
+  return Number(factura?.en_borrador) === 1 || factura?.en_borrador === true;
 }
 
-function crearChipBloqueoFactura(bloqueada) {
-  return `<span class="chip chip-bloqueo ${bloqueada ? "chip-bloqueo--bloqueada" : "chip-bloqueo--activa"}">
+function crearChipEstadoFactura(enBorrador) {
+  return `<span class="chip chip-factura ${enBorrador ? "chip-factura--borrador" : "chip-factura--activa"}">
     <span class="chip-dot" aria-hidden="true"></span>
-    ${bloqueada ? "Bloqueada" : "Activa"}
+    ${enBorrador ? "Borrador" : "Activa"}
   </span>`;
 }
 
@@ -137,14 +137,15 @@ const ICONO_OJO = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" s
   <circle cx="12" cy="12" r="3"></circle>
 </svg>`;
 
-const ICONO_BLOQUEAR = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+const ICONO_BORRADOR = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M4 4h16v4H4z"></path>
+  <path d="M6 8v11a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V8"></path>
+  <path d="M9 12h6"></path>
 </svg>`;
 
-const ICONO_DESBLOQUEAR = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-  <path d="M7 11V7a5 5 0 0 1 9.9-1"></path>
+const ICONO_RESTAURAR = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+  <path d="M3 3v5h5"></path>
 </svg>`;
 
 const ICONO_BASURA_CHICA = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -155,7 +156,12 @@ const ICONO_BASURA_CHICA = `<svg viewBox="0 0 24 24" width="14" height="14" fill
 
 // ---------- Diálogo de confirmación reutilizable ----------
 
-function confirmarAccion({ titulo, mensaje, textoConfirmar = "Eliminar" }) {
+function confirmarAccion({
+  titulo,
+  mensaje,
+  textoConfirmar = "Eliminar",
+  claseConfirmar = "btn-peligro-solido"
+}) {
   return new Promise((resolve) => {
     const overlay = document.createElement("div");
     overlay.className = "modal-overlay confirmacion-overlay";
@@ -165,7 +171,7 @@ function confirmarAccion({ titulo, mensaje, textoConfirmar = "Eliminar" }) {
         <p class="confirmar-detalle">${escaparHtmlFactura(mensaje)}</p>
         <div class="modal-botones">
           <button type="button" class="btn-cancelar" data-accion="cancelar">Cancelar</button>
-          <button type="button" class="btn-peligro-solido" data-accion="confirmar">${escaparHtmlFactura(textoConfirmar)}</button>
+          <button type="button" class="${claseConfirmar}" data-accion="confirmar">${escaparHtmlFactura(textoConfirmar)}</button>
         </div>
       </div>
     `;
@@ -202,6 +208,7 @@ const contenedorFacturas = document.getElementById("contenedor");
 const inputBusquedaFacturas = document.getElementById("buscar-factura");
 const btnLimpiarBusquedaFacturas = document.getElementById("limpiar-busqueda");
 const selectEstadoFacturas = document.getElementById("filtro-estado");
+const toggleBorradores = document.getElementById("mostrar-borradores");
 const errorListadoFacturas = document.getElementById("error-listado");
 const contadorFacturas = document.getElementById("contador-listado");
 
@@ -247,6 +254,11 @@ function actualizarResumenFacturas(resumen) {
   setTexto("facturas-pagadas", pagadas);
   setTexto("facturas-parciales", parciales);
   setTexto("facturas-pendientes", pendientes);
+
+  const borradores = r.borradores ?? 0;
+  setTexto("facturas-borradores", borradores);
+  const etiquetaBorradores = document.getElementById("etiqueta-borradores");
+  if (etiquetaBorradores) etiquetaBorradores.textContent = borradores === 1 ? "borrador" : "borradores";
 }
 
 function actualizarBotonLimpiarFacturas() {
@@ -272,60 +284,112 @@ function coincideBusquedaFactura(factura, termino) {
 function obtenerFacturasFiltradas() {
   const termino = normalizarTextoFactura((inputBusquedaFacturas?.value || "").trim());
   const estado = selectEstadoFacturas?.value || "";
+  const incluirBorradores = !!toggleBorradores?.checked;
+
   return facturasCargadas.filter((factura) => {
+    if (!incluirBorradores && facturaEstaEnBorrador(factura)) return false;
     if (estado && factura.estado_cobro !== estado) return false;
     return coincideBusquedaFactura(factura, termino);
   });
 }
 
-function crearEstadoVacioFacturas({ conFiltros }) {
+function crearEstadoVacioFacturas({ hayFacturas, conFiltros, incluirBorradores, hayBorradores }) {
   const estado = document.createElement("div");
   estado.className = "estado-vacio";
 
-  if (conFiltros) {
-    estado.innerHTML = `
-      <div class="estado-vacio-icono">${ICONO_BUSQUEDA_VACIA}</div>
-      <h2>Sin resultados</h2>
-      <p>No hay facturas que coincidan con la búsqueda o el estado seleccionado.</p>
-      <button type="button" class="btn-secundario" id="btn-limpiar-filtros">Limpiar filtros</button>
-    `;
-    estado.querySelector("#btn-limpiar-filtros")?.addEventListener("click", () => {
+  let titulo;
+  let detalle;
+  let accion;
+  let claseBoton = "btn-agregar";
+  let alHacerClic;
+  let icono = ICONO_VACIO_FACTURA;
+
+  if (!hayFacturas) {
+    titulo = "Todavía no hay facturas";
+    detalle = "Creá la primera factura eligiendo un proyecto y su fecha de emisión.";
+    accion = "Nueva factura";
+    alHacerClic = () => {
+      window.location.href = "agregarFacturacion.html";
+    };
+  } else if (conFiltros) {
+    icono = ICONO_BUSQUEDA_VACIA;
+    titulo = "Sin resultados";
+    detalle = "No hay facturas que coincidan con la búsqueda o el estado seleccionado.";
+    accion = "Limpiar filtros";
+    claseBoton = "btn-secundario";
+    alHacerClic = () => {
       if (inputBusquedaFacturas) inputBusquedaFacturas.value = "";
       if (selectEstadoFacturas) selectEstadoFacturas.value = "";
       actualizarBotonLimpiarFacturas();
       renderListadoFacturas();
-    });
-    return estado;
+    };
+  } else if (!incluirBorradores && hayBorradores) {
+    titulo = "No hay facturas activas";
+    detalle = "Todas las facturas están en borrador. Podés verlas activando «Mostrar borradores».";
+    accion = "Mostrar borradores";
+    claseBoton = "btn-secundario";
+    alHacerClic = () => {
+      if (toggleBorradores) toggleBorradores.checked = true;
+      renderListadoFacturas();
+    };
+  } else {
+    titulo = "No hay facturas para mostrar";
+    detalle = "Probá cambiando los filtros del listado.";
+    accion = "Actualizar";
+    claseBoton = "btn-secundario";
+    alHacerClic = () => cargarFacturacion();
   }
 
   estado.innerHTML = `
-    <div class="estado-vacio-icono">${ICONO_VACIO_FACTURA}</div>
-    <h2>Todavía no hay facturas</h2>
-    <p>Creá la primera factura eligiendo un proyecto y su fecha de emisión.</p>
-    <button type="button" class="btn-agregar" id="btn-vacio-nueva">Nueva factura</button>
+    <div class="estado-vacio-icono">${icono}</div>
+    <h2></h2>
+    <p></p>
   `;
-  estado.querySelector("#btn-vacio-nueva")?.addEventListener("click", () => {
-    window.location.href = "agregarFacturacion.html";
-  });
+  estado.querySelector("h2").textContent = titulo;
+  estado.querySelector("p").textContent = detalle;
+
+  const boton = document.createElement("button");
+  boton.type = "button";
+  boton.className = claseBoton;
+  boton.textContent = accion;
+  boton.addEventListener("click", alHacerClic);
+
+  estado.appendChild(boton);
   return estado;
 }
 
 function crearFilaFactura(factura) {
   const fila = document.createElement("tr");
-  fila.className = "fila-factura";
+  const enBorrador = facturaEstaEnBorrador(factura);
+  fila.className = `fila-factura${enBorrador ? " fila-factura--borrador" : ""}`;
 
   const cliente = nombreClienteFactura(factura.nombre_cliente, factura.apellido_cliente);
   const proyecto = [factura.tipo_proyecto, factura.codigo_proyecto].filter(Boolean).join(" · ") || "Proyecto sin datos";
   const estado = claseEstado(factura.estado_cobro);
   const saldo = Number(factura.saldo_pendiente) || 0;
-  const bloqueada = facturaEstaBloqueada(factura);
-  const accionBloqueo = bloqueada ? "Desbloquear" : "Bloquear";
+  const id = escaparHtmlFactura(factura.id_facturacion);
+
+  const acciones = enBorrador
+    ? `
+      <button class="btn-restaurar-factura" type="button" data-id="${id}" title="Restaurar la factura #${id}" aria-label="Restaurar la factura #${id}">
+        ${ICONO_RESTAURAR}
+        <span>Restaurar</span>
+      </button>
+      <button class="btn-eliminar-definitiva" type="button" data-id="${id}" title="Eliminar definitivamente la factura #${id}" aria-label="Eliminar definitivamente la factura #${id}">
+        ${ICONO_BASURA_CHICA}
+        <span>Eliminar definitivamente</span>
+      </button>`
+    : `
+      <button class="btn-borrador-factura" type="button" data-id="${id}" title="Enviar a borrador la factura #${id}" aria-label="Enviar a borrador la factura #${id}">
+        ${ICONO_BORRADOR}
+        <span>Enviar a borrador</span>
+      </button>`;
 
   fila.innerHTML = `
     <td class="celda-factura" data-label="Factura">
       <span class="factura-identidad">
-        <span class="factura-numero">Factura #${escaparHtmlFactura(factura.id_facturacion)}</span>
-        ${crearChipBloqueoFactura(bloqueada)}
+        <span class="factura-numero">Factura #${id}</span>
+        ${crearChipEstadoFactura(enBorrador)}
       </span>
       <span class="factura-fecha">${escaparHtmlFactura(formatearFecha(factura.fecha_facturacion))}</span>
     </td>
@@ -343,14 +407,11 @@ function crearFilaFactura(factura) {
       </span>
     </td>
     <td class="celda-acciones" data-label="Acciones">
-      <button class="btn-detalle" type="button" data-id="${escaparHtmlFactura(factura.id_facturacion)}" title="Ver detalle de la factura #${escaparHtmlFactura(factura.id_facturacion)}" aria-label="Ver detalle de la factura #${escaparHtmlFactura(factura.id_facturacion)}">
+      <button class="btn-detalle" type="button" data-id="${id}" title="Ver detalle de la factura #${id}" aria-label="Ver detalle de la factura #${id}">
         ${ICONO_OJO}
         <span>Ver detalle</span>
       </button>
-      <button class="btn-bloqueo-factura ${bloqueada ? "btn-bloqueo-factura--desbloquear" : ""}" type="button" data-id="${escaparHtmlFactura(factura.id_facturacion)}" data-bloqueada="${bloqueada ? "1" : "0"}" title="${accionBloqueo} la factura #${escaparHtmlFactura(factura.id_facturacion)}" aria-label="${accionBloqueo} la factura #${escaparHtmlFactura(factura.id_facturacion)}" aria-pressed="${bloqueada ? "true" : "false"}">
-        ${bloqueada ? ICONO_DESBLOQUEAR : ICONO_BLOQUEAR}
-        <span>${accionBloqueo}</span>
-      </button>
+      ${acciones}
     </td>
   `;
 
@@ -364,10 +425,17 @@ function renderListadoFacturas() {
 
   if (facturasCargadas.length === 0) {
     if (contadorFacturas) contadorFacturas.textContent = "Mostrando 0 de 0 facturas";
-    contenedorFacturas.appendChild(crearEstadoVacioFacturas({ conFiltros: false }));
+    contenedorFacturas.appendChild(crearEstadoVacioFacturas({
+      hayFacturas: false,
+      conFiltros: false,
+      incluirBorradores: !!toggleBorradores?.checked,
+      hayBorradores: false
+    }));
     return;
   }
 
+  const incluirBorradores = !!toggleBorradores?.checked;
+  const hayBorradores = facturasCargadas.some((factura) => facturaEstaEnBorrador(factura));
   const filtradas = obtenerFacturasFiltradas();
   const total = facturasCargadas.length;
   const hayFiltros = !!((inputBusquedaFacturas?.value || "").trim() || selectEstadoFacturas?.value);
@@ -377,7 +445,12 @@ function renderListadoFacturas() {
   }
 
   if (filtradas.length === 0) {
-    contenedorFacturas.appendChild(crearEstadoVacioFacturas({ conFiltros: hayFiltros }));
+    contenedorFacturas.appendChild(crearEstadoVacioFacturas({
+      hayFacturas: true,
+      conFiltros: hayFiltros,
+      incluirBorradores,
+      hayBorradores
+    }));
     return;
   }
 
@@ -451,6 +524,10 @@ function initListadoFacturas() {
     renderListadoFacturas();
   });
 
+  toggleBorradores?.addEventListener("change", () => {
+    renderListadoFacturas();
+  });
+
   contenedorFacturas?.addEventListener("click", (e) => {
     const btnDetalle = e.target.closest(".btn-detalle");
     if (btnDetalle) {
@@ -458,29 +535,107 @@ function initListadoFacturas() {
       return;
     }
 
-    const btnBloqueo = e.target.closest(".btn-bloqueo-factura");
-    if (btnBloqueo) {
-      alternarBloqueoFacturaListado(btnBloqueo.dataset.id, btnBloqueo);
+    const btnBorrador = e.target.closest(".btn-borrador-factura");
+    if (btnBorrador) {
+      enviarFacturaABorradorListado(btnBorrador.dataset.id, btnBorrador);
+      return;
+    }
+
+    const btnRestaurar = e.target.closest(".btn-restaurar-factura");
+    if (btnRestaurar) {
+      restaurarFacturaListado(btnRestaurar.dataset.id, btnRestaurar);
+      return;
+    }
+
+    const btnEliminar = e.target.closest(".btn-eliminar-definitiva");
+    if (btnEliminar) {
+      eliminarFacturaDefinitivaListado(btnEliminar.dataset.id, btnEliminar);
     }
   });
 }
 
-async function alternarBloqueoFacturaListado(id, boton) {
-  if (!id || boton?.disabled) return;
-  const factura = facturasCargadas.find((f) => String(f.id_facturacion) === String(id));
-  if (!factura) return;
+function buscarFacturaCargada(id) {
+  return facturasCargadas.find((f) => String(f.id_facturacion) === String(id));
+}
 
-  const nuevoEstado = !facturaEstaBloqueada(factura);
+function confirmarEnvioABorrador(id) {
+  return confirmarAccion({
+    titulo: `¿Enviar la factura #${id} a borrador?`,
+    mensaje: "Dejará de mostrarse en el listado principal y de sumar en los totales. Conserva sus ítems y pagos, y podés restaurarla cuando quieras.",
+    textoConfirmar: "Enviar a borrador",
+    claseConfirmar: "btn-guardar"
+  });
+}
+
+function confirmarEliminacionDefinitiva(id) {
+  return confirmarAccion({
+    titulo: `¿Eliminar definitivamente la factura #${id}?`,
+    mensaje: "Se eliminarán la factura, sus ítems y sus pagos registrados. Esta acción no se puede deshacer.",
+    textoConfirmar: "Eliminar definitivamente"
+  });
+}
+
+async function enviarFacturaABorradorListado(id, boton) {
+  if (!id || boton?.disabled) return;
+  const factura = buscarFacturaCargada(id);
+  if (!factura || facturaEstaEnBorrador(factura)) return;
+
+  const confirmado = await confirmarEnvioABorrador(id);
+  if (!confirmado) return;
+
   if (boton) boton.disabled = true;
   mostrarErrorListadoFacturas("");
 
   try {
-    await window.facturacionAPI.setFacturaBloqueada(id, nuevoEstado);
+    await window.facturacionAPI.setFacturaEnBorrador(id, true);
     await cargarFacturacion();
   } catch (error) {
-    console.error("Error al cambiar el bloqueo de la factura:", error);
+    console.error("Error al enviar la factura a borrador:", error);
     mostrarErrorListadoFacturas(
-      mensajeErrorFactura(error, "No se pudo cambiar el bloqueo de la factura. Intentá de nuevo.")
+      mensajeErrorFactura(error, "No se pudo enviar la factura a borrador. Intentá de nuevo.")
+    );
+    if (boton?.isConnected) boton.disabled = false;
+  }
+}
+
+async function restaurarFacturaListado(id, boton) {
+  if (!id || boton?.disabled) return;
+  const factura = buscarFacturaCargada(id);
+  if (!factura || !facturaEstaEnBorrador(factura)) return;
+
+  if (boton) boton.disabled = true;
+  mostrarErrorListadoFacturas("");
+
+  try {
+    await window.facturacionAPI.setFacturaEnBorrador(id, false);
+    await cargarFacturacion();
+  } catch (error) {
+    console.error("Error al restaurar la factura:", error);
+    mostrarErrorListadoFacturas(
+      mensajeErrorFactura(error, "No se pudo restaurar la factura. Intentá de nuevo.")
+    );
+    if (boton?.isConnected) boton.disabled = false;
+  }
+}
+
+async function eliminarFacturaDefinitivaListado(id, boton) {
+  if (!id || boton?.disabled) return;
+  const factura = buscarFacturaCargada(id);
+  if (!factura || !facturaEstaEnBorrador(factura)) return;
+
+  const confirmado = await confirmarEliminacionDefinitiva(id);
+  if (!confirmado) return;
+
+  if (boton) boton.disabled = true;
+  mostrarErrorListadoFacturas("");
+
+  try {
+    await window.facturacionAPI.eliminarFacturaDefinitiva(id);
+    await cargarFacturacion();
+  } catch (error) {
+    console.error("Error al eliminar definitivamente la factura:", error);
+    mostrarErrorListadoFacturas(
+      mensajeErrorFactura(error, "No se pudo eliminar definitivamente la factura. Intentá de nuevo.")
     );
     if (boton?.isConnected) boton.disabled = false;
   }
@@ -525,8 +680,7 @@ function construirResumenDetalle(detalle) {
   const estado = claseEstado(detalle.estado_cobro);
   const cliente = nombreClienteFactura(detalle.cliente_nombre, detalle.cliente_apellido);
   const proyecto = [detalle.tipo_proyecto, detalle.codigo_proyecto].filter(Boolean).join(" · ") || "-";
-  const bloqueada = facturaEstaBloqueada(detalle);
-  const accionBloqueo = bloqueada ? "Desbloquear" : "Bloquear";
+  const enBorrador = facturaEstaEnBorrador(detalle);
 
   return `
     <div class="detalle-resumen">
@@ -551,18 +705,29 @@ function construirResumenDetalle(detalle) {
       </div>
     </div>
 
-    <div class="detalle-bloqueo ${bloqueada ? "detalle-bloqueo--bloqueada" : ""}">
-      <div class="detalle-bloqueo-texto">
-        <span class="detalle-bloqueo-etiqueta">Estado de la factura</span>
-        <div class="detalle-bloqueo-linea">${crearChipBloqueoFactura(bloqueada)}</div>
-        <p class="detalle-bloqueo-nota">${bloqueada
-          ? "Marcada como cerrada. Podés desbloquearla cuando quieras; el bloqueo no impide gestionar ítems ni pagos."
-          : "Las facturas no se eliminan. Podés bloquearla para marcarla como cerrada."}</p>
+    <div class="detalle-borrador ${enBorrador ? "detalle-borrador--borrador" : ""}">
+      <div class="detalle-borrador-texto">
+        <span class="detalle-borrador-etiqueta">Estado de la factura</span>
+        <div class="detalle-borrador-linea">${crearChipEstadoFactura(enBorrador)}</div>
+        <p class="detalle-borrador-nota">${enBorrador
+          ? "Factura en borrador. No se muestra en el listado principal ni suma en los totales. Podés restaurarla o eliminarla definitivamente; el borrador no impide gestionar ítems ni pagos."
+          : "Las facturas activas no se eliminan directamente. Podés enviarla a borrador para ocultarla del listado y de los totales; después podés restaurarla o eliminarla definitivamente."}</p>
       </div>
-      <button type="button" class="btn-bloqueo-detalle ${bloqueada ? "btn-bloqueo-detalle--desbloquear" : ""}" data-bloqueada="${bloqueada ? "1" : "0"}" aria-pressed="${bloqueada ? "true" : "false"}">
-        ${bloqueada ? ICONO_DESBLOQUEAR : ICONO_BLOQUEAR}
-        <span>${accionBloqueo}</span>
-      </button>
+      ${enBorrador
+        ? `<div class="detalle-borrador-acciones">
+            <button type="button" class="btn-restaurar-detalle">
+              ${ICONO_RESTAURAR}
+              <span>Restaurar</span>
+            </button>
+            <button type="button" class="btn-eliminar-definitiva-detalle">
+              ${ICONO_BASURA_CHICA}
+              <span>Eliminar definitivamente</span>
+            </button>
+          </div>`
+        : `<button type="button" class="btn-borrador-detalle">
+            ${ICONO_BORRADOR}
+            <span>Enviar a borrador</span>
+          </button>`}
     </div>
 
     <div class="detalle-montos">
@@ -755,8 +920,16 @@ function renderDetalleFactura(detalle) {
     btn.addEventListener("click", () => eliminarPagoDetalle(btn.dataset.id));
   });
 
-  contenidoDetalle.querySelector(".btn-bloqueo-detalle")?.addEventListener("click", (e) => {
-    alternarBloqueoFacturaDetalle(e.currentTarget);
+  contenidoDetalle.querySelector(".btn-borrador-detalle")?.addEventListener("click", (e) => {
+    enviarFacturaABorradorDetalle(e.currentTarget);
+  });
+
+  contenidoDetalle.querySelector(".btn-restaurar-detalle")?.addEventListener("click", (e) => {
+    restaurarFacturaDetalle(e.currentTarget);
+  });
+
+  contenidoDetalle.querySelector(".btn-eliminar-definitiva-detalle")?.addEventListener("click", (e) => {
+    eliminarFacturaDefinitivaDetalle(e.currentTarget);
   });
 }
 
@@ -801,19 +974,62 @@ async function recargarDetalleActual() {
   await cargarDetalleFactura(detalleActualId);
 }
 
-async function alternarBloqueoFacturaDetalle(boton) {
+async function enviarFacturaABorradorDetalle(boton) {
   if (!detalleActualId || !boton || boton.disabled) return;
-  const nuevoEstado = boton.dataset.bloqueada !== "1";
+  const id = detalleActualId;
+  const confirmado = await confirmarEnvioABorrador(id);
+  if (!confirmado) return;
+
   boton.disabled = true;
   mostrarErrorDetalle("");
 
   try {
-    await window.facturacionAPI.setFacturaBloqueada(detalleActualId, nuevoEstado);
+    await window.facturacionAPI.setFacturaEnBorrador(id, true);
     await recargarDetalleActual();
   } catch (error) {
-    console.error("Error al cambiar el bloqueo de la factura:", error);
+    console.error("Error al enviar la factura a borrador:", error);
     mostrarErrorDetalle(
-      mensajeErrorFactura(error, "No se pudo cambiar el bloqueo de la factura. Intentá de nuevo.")
+      mensajeErrorFactura(error, "No se pudo enviar la factura a borrador. Intentá de nuevo.")
+    );
+    if (boton.isConnected) boton.disabled = false;
+  }
+}
+
+async function restaurarFacturaDetalle(boton) {
+  if (!detalleActualId || !boton || boton.disabled) return;
+  const id = detalleActualId;
+  boton.disabled = true;
+  mostrarErrorDetalle("");
+
+  try {
+    await window.facturacionAPI.setFacturaEnBorrador(id, false);
+    await recargarDetalleActual();
+  } catch (error) {
+    console.error("Error al restaurar la factura:", error);
+    mostrarErrorDetalle(
+      mensajeErrorFactura(error, "No se pudo restaurar la factura. Intentá de nuevo.")
+    );
+    if (boton.isConnected) boton.disabled = false;
+  }
+}
+
+async function eliminarFacturaDefinitivaDetalle(boton) {
+  if (!detalleActualId || !boton || boton.disabled) return;
+  const id = detalleActualId;
+  const confirmado = await confirmarEliminacionDefinitiva(id);
+  if (!confirmado) return;
+
+  boton.disabled = true;
+  mostrarErrorDetalle("");
+
+  try {
+    await window.facturacionAPI.eliminarFacturaDefinitiva(id);
+    listadoDesactualizado = true;
+    cerrarDetalle();
+  } catch (error) {
+    console.error("Error al eliminar definitivamente la factura:", error);
+    mostrarErrorDetalle(
+      mensajeErrorFactura(error, "No se pudo eliminar definitivamente la factura. Intentá de nuevo.")
     );
     if (boton.isConnected) boton.disabled = false;
   }
