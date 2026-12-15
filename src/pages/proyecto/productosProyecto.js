@@ -12,6 +12,16 @@ function mostrarError(msg) {
   setTimeout(() => errorMsg.classList.remove('visible'), 4000);
 }
 
+function escaparHtml(valor) {
+  return String(valor ?? "").replace(/[&<>"']/g, (caracter) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[caracter]));
+}
+
 async function cargarSelectProductos() {
   try {
     const productos = await window.inventarioAPI.getInventario();
@@ -35,7 +45,7 @@ async function cargarAsignados() {
     contenedor.innerHTML = '';
 
     if (asignados.length === 0) {
-      contenedor.innerHTML = '<p class="contador">Todavía no hay productos asignados a este proyecto.</p>';
+      contenedor.innerHTML = '<p class="lista-vacia">Todavía no hay productos asignados a este proyecto.</p>';
       return;
     }
 
@@ -45,11 +55,11 @@ async function cargarAsignados() {
       const esPanel = item.tipo === 'Panel';
       div.innerHTML = `
         <span class="item-titulo">
-          ${item.nombre}
-          ${esPanel ? `<span class="badge-panel">Panel · ${item.potencia_w || '?'} W</span>` : ''}
+          ${escaparHtml(item.nombre)}
+          ${esPanel ? `<span class="badge-panel">Panel · ${escaparHtml(item.potencia_w || '?')} W</span>` : ''}
         </span>
-        <span class="item-matricula">Cantidad: ${item.cantidad}</span>
-        <button class="btn-eliminar" data-id="${item.id_producto}" title="Quitar">✕</button>
+        <span class="item-matricula">Cantidad: ${escaparHtml(item.cantidad)}</span>
+        <button class="btn-eliminar" data-id="${escaparHtml(item.id_producto)}" title="Quitar" aria-label="Quitar producto">✕</button>
       `;
       contenedor.appendChild(div);
     });
@@ -93,14 +103,10 @@ form.addEventListener('submit', async (e) => {
   }
 });
 
-const btnHome = document.getElementById('home');
-if (btnHome) {
-  btnHome.addEventListener('click', () => {
-    window.location.href = `modificarProyecto.html?id=${idProyecto}`;
-  });
-} else {
-  console.warn('No se encontró el botón #home en el DOM.');
-}
+const btnVolver = document.getElementById('volver-proyectos');
+btnVolver?.addEventListener('click', () => {
+  window.location.href = 'proyecto.html';
+});
 
 if (!idProyecto) {
   mostrarError('No se especificó el proyecto.');

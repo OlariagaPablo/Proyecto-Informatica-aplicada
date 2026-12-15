@@ -6,25 +6,45 @@
   <title>Productos del Proyecto</title>
   <link rel="stylesheet" href="./style.css">
 </head>
-<body>
-  <div class="modulo-container">
-    <header class="modulo-header">
-      <button class="btn-volver" onclick="window.location.href='proyecto.html'">⟵</button>
-      <h1>Productos del Proyecto</h1>
+<body class="body-formulario body-productos">
+  <div class="proyectos-container proyectos-container--modulo">
+    <header class="proyectos-header">
+      <div class="header-titulo">
+        <button id="volver-proyectos" class="btn-volver" type="button" aria-label="Volver a proyectos" title="Volver a proyectos">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5"></path>
+            <path d="m12 19-7-7 7-7"></path>
+          </svg>
+        </button>
+        <div class="header-texto">
+          <h1>Productos del proyecto</h1>
+          <p class="subtitulo">Asigná los productos que se usarán en la obra</p>
+        </div>
+      </div>
     </header>
 
-    <div id="error-msg" class="error-notification"></div>
+    <main>
+      <div id="error-msg" class="error-notification" role="alert"></div>
 
-    <form id="form-asignar-producto" class="form-inline">
-      <select id="select-producto" required>
-        <option value="">Seleccione un producto</option>
-      </select>
-      <input type="number" id="cantidad-producto" placeholder="Cantidad" min="1" value="1" required>
-      <button type="submit" class="btn-agregar">+ Asignar</button>
-    </form>
+      <form id="form-asignar-producto" class="form-inline">
+        <div class="campo">
+          <label for="select-producto">Producto</label>
+          <select id="select-producto" required>
+            <option value="">Seleccioná un producto</option>
+          </select>
+        </div>
 
-    <main id="contenedor" class="lista-simple">
-      <!-- productosProyecto.js llena esto -->
+        <div class="campo campo-cantidad">
+          <label for="cantidad-producto">Cantidad</label>
+          <input type="number" id="cantidad-producto" placeholder="1" min="1" value="1" required>
+        </div>
+
+        <button type="submit" class="btn-agregar">Asignar producto</button>
+      </form>
+
+      <main id="contenedor" class="lista-simple">
+        <!-- productosProyecto.js llena esto -->
+      </main>
     </main>
   </div>
 
