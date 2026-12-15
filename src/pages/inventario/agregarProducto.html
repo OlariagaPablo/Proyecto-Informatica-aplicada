@@ -6,46 +6,69 @@
   <title>Agregar Producto</title>
   <link rel="stylesheet" href="./style.css">
 </head>
-<body>
-  <div class="clientes-container">
+<body class="body-formulario">
+  <div class="clientes-container clientes-container--form">
     <header class="clientes-header">
-      <button id="home" class="btn-volver">←</button>
+      <div class="header-titulo">
+        <button id="volver-inventario" class="btn-volver" type="button" aria-label="Volver a inventario" title="Volver a inventario">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5"></path>
+            <path d="m12 19-7-7 7-7"></path>
+          </svg>
+        </button>
+        <div class="header-texto">
+          <h1>Nuevo producto</h1>
+          <p class="subtitulo">Completá los datos para agregar un producto</p>
+        </div>
+      </div>
     </header>
 
     <main>
       <form id="form-agregar-producto" class="form-cliente" novalidate>
-        <div id="mensaje-error-duplicado" style="color: red; display: none; margin-bottom: 15px;">
-        </div>
-        <h2>Producto &gt; Añadir</h2>
+        <div id="mensaje-error-duplicado" class="error-notification" role="alert"></div>
+
         <div class="campo">
+          <label for="nombre-producto">Nombre</label>
           <input type="text" id="nombre-producto" placeholder="Nombre">
           <span class="error-msg" id="err-nombre-producto">Ingresá un nombre válido (mínimo 2 caracteres).</span>
         </div>
+
         <div class="campo">
+          <label for="tipo-producto">Tipo de producto</label>
           <select id="tipo-producto" class="select-tipo">
-          <option value="">Seleccione un Tipo</option>
-        </select>
+            <option value="">Seleccione un Tipo</option>
+          </select>
           <span class="error-msg" id="err-tipo-producto">Elegí el tipo de producto.</span>
         </div>
+
         <div class="campo">
+          <label for="potencia-producto">Potencia (W)</label>
           <input type="number" id="potencia-producto" placeholder="Potencia (W)" step="1">
           <span class="error-msg" id="err-potencia-producto">La potencia de un panel debe ser un número mayor a 0.</span>
         </div>
+
         <div class="campo">
+          <label for="precio-producto">Precio</label>
           <input type="number" id="precio-producto" placeholder="Precio" step="0.01">
           <span class="error-msg" id="err-precio-producto">El precio debe ser un número no negativo.</span>
         </div>
+
         <div class="campo">
+          <label for="stock-producto">Stock</label>
           <input type="number" id="stock-producto" placeholder="Stock">
           <span class="error-msg" id="err-stock-producto">El stock debe ser un número entero no negativo.</span>
         </div>
+
         <div class="campo">
-          <select id="proveedor-producto"  class="select-proveedor">
-          <option value="">Seleccione un Proveedor</option>
-        </select>
+          <label for="proveedor-producto">Proveedor</label>
+          <select id="proveedor-producto" class="select-proveedor">
+            <option value="">Seleccione un Proveedor</option>
+          </select>
           <span class="error-msg" id="err-proveedor-producto">Elegí el proveedor.</span>
         </div>
+
         <div class="campo">
+          <label for="umbral-minimo">Umbral mínimo</label>
           <input type="number" id="umbral-minimo" placeholder="Umbral Mínimo">
           <span class="error-msg" id="err-umbral-minimo">El umbral debe ser un número entero no negativo.</span>
         </div>
@@ -53,7 +76,7 @@
         <div class="form-botones">
           <button type="button" class="btn-cancelar" id="btn-cancelar">Cancelar</button>
           <button type="submit" class="btn-guardar">Guardar</button>
-        </div> 
+        </div>
       </form>
     </main>
   </div>

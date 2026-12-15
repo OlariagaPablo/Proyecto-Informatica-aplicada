@@ -320,6 +320,337 @@ body {
   vertical-align: middle;
 }
 
+/* ==== FORMULARIOS DE INVENTARIO (alta y modificación) ==== */
+/* Scopeado a body.body-formulario para no alterar el listado ni el modal. */
+
+.body-formulario {
+  --lp-violeta: #7b1fa2;
+  --lp-violeta-oscuro: #641483;
+  --lp-texto: #241c2f;
+  --lp-texto-suave: #6f6680;
+  --lp-texto-tenue: #726a7e;
+  --lp-borde: #ece6f3;
+  --lp-borde-fuerte: #ddd2e9;
+  --lp-fondo: #f7f4fb;
+  --lp-superficie: #ffffff;
+
+  min-height: 100vh;
+  margin: 0;
+  box-sizing: border-box;
+  padding: 28px 20px;
+  font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  color: var(--lp-texto);
+  background:
+    radial-gradient(1100px 380px at 50% -140px, rgba(123, 31, 162, 0.08), transparent 70%),
+    var(--lp-fondo);
+}
+
+.body-formulario *,
+.body-formulario *::before,
+.body-formulario *::after {
+  box-sizing: border-box;
+}
+
+.body-formulario .clientes-container {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 26px 30px 30px;
+  background: var(--lp-superficie);
+  border: 1px solid var(--lp-borde);
+  border-radius: 20px;
+  box-shadow: 0 18px 45px rgba(43, 20, 70, 0.07);
+}
+
+.body-formulario .clientes-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.body-formulario .header-titulo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.body-formulario .header-texto {
+  min-width: 0;
+}
+
+.body-formulario .clientes-header h1 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+  color: var(--lp-texto);
+}
+
+.body-formulario .subtitulo {
+  margin: 3px 0 0;
+  font-size: 13.5px;
+  line-height: 1.35;
+  color: var(--lp-texto-suave);
+}
+
+.body-formulario .btn-volver {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--lp-borde);
+  border-radius: 50%;
+  background: #f6f1fb;
+  color: var(--lp-violeta);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.body-formulario .btn-volver:hover {
+  background: #efe4f8;
+  border-color: var(--lp-borde-fuerte);
+  transform: translateX(-1px);
+}
+
+.body-formulario main {
+  min-width: 0;
+}
+
+.body-formulario .form-cliente {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 6px;
+}
+
+.body-formulario .form-cliente .campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.body-formulario .form-cliente .campo > label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #453c53;
+}
+
+.body-formulario .form-cliente input,
+.body-formulario .form-cliente select {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 13px;
+  border: 1px solid var(--lp-borde-fuerte);
+  border-radius: 10px;
+  background: #fbfafd;
+  color: var(--lp-texto);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.body-formulario .form-cliente select {
+  cursor: pointer;
+}
+
+.body-formulario .form-cliente input::placeholder {
+  color: var(--lp-texto-tenue);
+}
+
+.body-formulario .form-cliente input:focus,
+.body-formulario .form-cliente select:focus {
+  background: #fff;
+  border-color: var(--lp-violeta);
+  box-shadow: 0 0 0 3px rgba(123, 31, 162, 0.12);
+}
+
+/* Estados de validación por campo */
+.body-formulario .form-cliente input.error,
+.body-formulario .form-cliente select.error {
+  border-color: #e53e3e;
+  box-shadow: 0 0 0 3px rgba(229, 62, 62, 0.15);
+  animation: shake 0.3s ease;
+}
+
+.body-formulario .form-cliente input.valid,
+.body-formulario .form-cliente select.valid {
+  border-color: #38a169;
+  box-shadow: 0 0 0 3px rgba(56, 161, 105, 0.12);
+}
+
+.body-formulario .error-msg {
+  display: none;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 1px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #e53e3e;
+}
+
+.body-formulario .error-msg.visible {
+  display: flex;
+  animation: fadeIn 0.2s ease;
+}
+
+.body-formulario .error-msg::before {
+  content: "⚠";
+  flex: none;
+  font-size: 0.9rem;
+}
+
+/* Botones */
+.body-formulario .form-botones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.body-formulario .btn-cancelar,
+.body-formulario .btn-guardar,
+.body-formulario .btn-peligro {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 18px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.body-formulario .btn-cancelar {
+  border: 1px solid var(--lp-borde-fuerte);
+  background: #fff;
+  color: #5c4a70;
+}
+
+.body-formulario .btn-cancelar:hover {
+  background: #f7f0fc;
+  border-color: #cfbde1;
+  color: var(--lp-violeta);
+}
+
+.body-formulario .btn-guardar {
+  border: none;
+  background: var(--lp-violeta);
+  color: #fff;
+  box-shadow: 0 6px 14px rgba(123, 31, 162, 0.24);
+}
+
+.body-formulario .btn-guardar:hover {
+  background: var(--lp-violeta-oscuro);
+  box-shadow: 0 8px 18px rgba(123, 31, 162, 0.3);
+}
+
+.body-formulario .btn-peligro {
+  border: 1px solid #f0d7d9;
+  background: #fff;
+  color: #a0323c;
+}
+
+.body-formulario .btn-peligro:hover {
+  background: #fdf1f2;
+  border-color: #e7bcc1;
+  color: #8d222c;
+}
+
+.body-formulario button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* Notificación superior */
+.body-formulario .error-notification {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border: 1px solid #e6b4b4;
+  border-radius: 10px;
+  background-color: #fce4e4;
+  color: #c00000;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.body-formulario .error-notification::before {
+  content: "⚠";
+  flex: none;
+  margin-right: 0;
+  font-size: 1.1em;
+}
+
+/* Foco accesible */
+.body-formulario button:focus-visible,
+.body-formulario select:focus-visible {
+  outline: 2px solid var(--lp-violeta);
+  outline-offset: 2px;
+}
+
+.body-formulario .form-cliente input:focus-visible,
+.body-formulario .form-cliente select:focus-visible {
+  outline: none;
+}
+
+@media (max-width: 720px) {
+  .body-formulario .clientes-container {
+    padding: 22px 20px 24px;
+  }
+}
+
+@media (max-width: 480px) {
+  .body-formulario {
+    padding: 12px;
+  }
+
+  .body-formulario .clientes-container {
+    padding: 18px 16px 20px;
+    border-radius: 16px;
+  }
+
+  .body-formulario .clientes-header h1 {
+    font-size: 22px;
+  }
+
+  .body-formulario .form-botones {
+    flex-direction: column;
+  }
+
+  .body-formulario .form-botones .btn-cancelar,
+  .body-formulario .form-botones .btn-guardar,
+  .body-formulario .form-botones .btn-peligro {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .body-formulario *,
+  .body-formulario *::before,
+  .body-formulario *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
 /* ==== LISTADO DE INVENTARIO (rediseño estilo clientes/proyectos) ==== */
 /* Scopeado en .body-listado para no tocar formularios ni el modal. */
 
