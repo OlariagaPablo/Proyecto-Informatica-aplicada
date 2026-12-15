@@ -1371,6 +1371,42 @@ body {
   box-shadow: 0 0 0 3px rgba(123, 31, 162, 0.12);
 }
 
+/* Estados de validación por campo (mismo lenguaje que Clientes) */
+.body-formulario .form-proyecto input.error,
+.body-formulario .form-proyecto select.error {
+  border-color: #e53e3e;
+  box-shadow: 0 0 0 3px rgba(229, 62, 62, 0.15);
+  animation: shake 0.3s ease;
+}
+
+.body-formulario .form-proyecto input.valid,
+.body-formulario .form-proyecto select.valid {
+  border-color: #38a169;
+  box-shadow: 0 0 0 3px rgba(56, 161, 105, 0.12);
+}
+
+.body-formulario .form-proyecto .error-msg {
+  display: none;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 1px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #e53e3e;
+}
+
+.body-formulario .form-proyecto .error-msg.visible {
+  display: flex;
+  animation: fadeIn 0.2s ease;
+}
+
+.body-formulario .form-proyecto .error-msg::before {
+  content: "⚠";
+  flex: none;
+  font-size: 0.9rem;
+}
+
 /* Empleados asignados */
 .body-formulario .checkboxes-lista {
   display: flex;
@@ -1635,6 +1671,25 @@ body {
   }
   to {
     opacity: 1;
+  }
+}
+
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-4px);
+  }
+  40% {
+    transform: translateX(4px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(3px);
   }
 }
 

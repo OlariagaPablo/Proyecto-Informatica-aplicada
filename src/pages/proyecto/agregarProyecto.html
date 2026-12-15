@@ -24,7 +24,7 @@
     </header>
 
     <main>
-      <form id="form-agregar-proyecto" class="form-proyecto">
+      <form id="form-agregar-proyecto" class="form-proyecto" novalidate>
         <div id="mensaje-error" class="error-notification" role="alert"></div>
 
         <div class="campo">
@@ -32,36 +32,43 @@
           <select id="cliente" required>
             <option value="">Elegir cliente</option>
           </select>
+          <span class="error-msg" id="err-cliente">Seleccioná un cliente.</span>
         </div>
 
         <div class="campo">
           <label for="tipo">Tipo de proyecto</label>
           <input type="text" id="tipo" placeholder="Ej.: Instalación de paneles solares" required>
+          <span class="error-msg" id="err-tipo">Ingresá un tipo de proyecto (3 a 80 caracteres).</span>
         </div>
 
         <div class="campo">
           <label for="direccion">Dirección</label>
           <input type="text" id="direccion" placeholder="Calle, número, ciudad" required>
+          <span class="error-msg" id="err-direccion">Ingresá una dirección (3 a 100 caracteres).</span>
         </div>
 
         <div class="campo">
           <label for="costo">Costo total ($)</label>
           <input type="number" id="costo" placeholder="Ej.: 1500000" min="0" required>
+          <span class="error-msg" id="err-costo">Ingresá un costo válido (0 o mayor).</span>
         </div>
 
         <div class="campo">
           <label for="duracion">Duración (días)</label>
           <input type="number" id="duracion" placeholder="Ej.: 30" min="0" required>
+          <span class="error-msg" id="err-duracion">Ingresá una duración válida (0 días o más).</span>
         </div>
 
         <div class="campo">
           <label for="fecha">Fecha</label>
           <input type="date" id="fecha" required>
+          <span class="error-msg" id="err-fecha">Seleccioná una fecha válida.</span>
         </div>
 
         <div class="campo">
           <label for="codigo">Código</label>
           <input type="text" id="codigo" placeholder="Código del proyecto">
+          <span class="error-msg" id="err-codigo">El código debe tener entre 2 y 30 caracteres.</span>
         </div>
 
         <div class="campo">
