@@ -54,7 +54,7 @@ import {
     getFacturas,
     getFacturasResumen,
     crearFactura,
-    eliminarFactura,
+    setFacturaBloqueada,
 
     // Productos del proyecto
     asignarProductoProyecto,
@@ -397,9 +397,10 @@ ipcMain.handle("get-facturacion-resumen", requireRole('administrador')(withAudit
     }
 )));
 
-ipcMain.handle("delete-factura", requireRole('administrador')(withAudit('Facturación', 'baja')(
-    async (event, id_facturacion) => {
-        return await eliminarFactura(id_facturacion);
+// Las facturas no se eliminan: solo se bloquean o desbloquean.
+ipcMain.handle("set-factura-bloqueada", requireRole('administrador')(withAudit('Facturación', 'modificacion')(
+    async (event, id_facturacion, bloqueada) => {
+        return await setFacturaBloqueada(id_facturacion, bloqueada);
     }
 )));
 

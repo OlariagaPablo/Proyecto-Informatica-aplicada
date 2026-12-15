@@ -99,6 +99,17 @@ function claseEstado(estado) {
   return ETIQUETAS_ESTADO[estado] ? estado : "pendiente";
 }
 
+function facturaEstaBloqueada(factura) {
+  return Number(factura?.bloqueada) === 1 || factura?.bloqueada === true;
+}
+
+function crearChipBloqueoFactura(bloqueada) {
+  return `<span class="chip chip-bloqueo ${bloqueada ? "chip-bloqueo--bloqueada" : "chip-bloqueo--activa"}">
+    <span class="chip-dot" aria-hidden="true"></span>
+    ${bloqueada ? "Bloqueada" : "Activa"}
+  </span>`;
+}
+
 function nombreClienteFactura(nombre, apellido) {
   return [nombre, apellido].filter(Boolean).join(" ") || "-";
 }
@@ -126,12 +137,14 @@ const ICONO_OJO = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" s
   <circle cx="12" cy="12" r="3"></circle>
 </svg>`;
 
-const ICONO_ELIMINAR = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  <path d="M3 6h18"></path>
-  <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"></path>
-  <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
-  <path d="M10 11v6"></path>
-  <path d="M14 11v6"></path>
+const ICONO_BLOQUEAR = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+</svg>`;
+
+const ICONO_DESBLOQUEAR = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+  <path d="M7 11V7a5 5 0 0 1 9.9-1"></path>
 </svg>`;
 
 const ICONO_BASURA_CHICA = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -194,7 +207,6 @@ const contadorFacturas = document.getElementById("contador-listado");
 
 let facturasCargadas = [];
 let resumenFacturas = null;
-let facturaAEliminarId = null;
 let detalleActualId = null;
 let listadoDesactualizado = false;
 
@@ -306,10 +318,15 @@ function crearFilaFactura(factura) {
   const proyecto = [factura.tipo_proyecto, factura.codigo_proyecto].filter(Boolean).join(" · ") || "Proyecto sin datos";
   const estado = claseEstado(factura.estado_cobro);
   const saldo = Number(factura.saldo_pendiente) || 0;
+  const bloqueada = facturaEstaBloqueada(factura);
+  const accionBloqueo = bloqueada ? "Desbloquear" : "Bloquear";
 
   fila.innerHTML = `
     <td class="celda-factura" data-label="Factura">
-      <span class="factura-numero">Factura #${escaparHtmlFactura(factura.id_facturacion)}</span>
+      <span class="factura-identidad">
+        <span class="factura-numero">Factura #${escaparHtmlFactura(factura.id_facturacion)}</span>
+        ${crearChipBloqueoFactura(bloqueada)}
+      </span>
       <span class="factura-fecha">${escaparHtmlFactura(formatearFecha(factura.fecha_facturacion))}</span>
     </td>
     <td class="celda-cliente" data-label="Cliente">${escaparHtmlFactura(cliente)}</td>
@@ -330,9 +347,9 @@ function crearFilaFactura(factura) {
         ${ICONO_OJO}
         <span>Ver detalle</span>
       </button>
-      <button class="btn-eliminar-factura" type="button" data-id="${escaparHtmlFactura(factura.id_facturacion)}" title="Eliminar la factura #${escaparHtmlFactura(factura.id_facturacion)}" aria-label="Eliminar la factura #${escaparHtmlFactura(factura.id_facturacion)}">
-        ${ICONO_ELIMINAR}
-        <span>Eliminar</span>
+      <button class="btn-bloqueo-factura ${bloqueada ? "btn-bloqueo-factura--desbloquear" : ""}" type="button" data-id="${escaparHtmlFactura(factura.id_facturacion)}" data-bloqueada="${bloqueada ? "1" : "0"}" title="${accionBloqueo} la factura #${escaparHtmlFactura(factura.id_facturacion)}" aria-label="${accionBloqueo} la factura #${escaparHtmlFactura(factura.id_facturacion)}" aria-pressed="${bloqueada ? "true" : "false"}">
+        ${bloqueada ? ICONO_DESBLOQUEAR : ICONO_BLOQUEAR}
+        <span>${accionBloqueo}</span>
       </button>
     </td>
   `;
@@ -441,93 +458,33 @@ function initListadoFacturas() {
       return;
     }
 
-    const btnEliminar = e.target.closest(".btn-eliminar-factura");
-    if (btnEliminar) {
-      abrirConfirmarBajaFactura(btnEliminar.dataset.id);
+    const btnBloqueo = e.target.closest(".btn-bloqueo-factura");
+    if (btnBloqueo) {
+      alternarBloqueoFacturaListado(btnBloqueo.dataset.id, btnBloqueo);
     }
   });
 }
 
-// ---------- Baja de factura (modal de confirmación) ----------
-
-const modalConfirmarBaja = document.getElementById("modal-confirmar-baja");
-const detalleConfirmarBaja = document.getElementById("confirmar-detalle");
-const errorConfirmarBaja = document.getElementById("confirmar-error");
-const btnConfirmarBaja = document.getElementById("confirmar-baja");
-const btnCancelarBaja = document.getElementById("cancelar-baja");
-
-function mostrarErrorConfirmarBaja(mensaje) {
-  if (!errorConfirmarBaja) return;
-  if (!mensaje) {
-    errorConfirmarBaja.textContent = "";
-    errorConfirmarBaja.hidden = true;
-    return;
-  }
-  errorConfirmarBaja.textContent = mensaje;
-  errorConfirmarBaja.hidden = false;
-}
-
-function abrirConfirmarBajaFactura(id) {
-  if (!modalConfirmarBaja) return;
-  facturaAEliminarId = id;
+async function alternarBloqueoFacturaListado(id, boton) {
+  if (!id || boton?.disabled) return;
   const factura = facturasCargadas.find((f) => String(f.id_facturacion) === String(id));
+  if (!factura) return;
 
-  if (detalleConfirmarBaja) {
-    const cliente = factura
-      ? nombreClienteFactura(factura.nombre_cliente, factura.apellido_cliente)
-      : "";
-    const monto = factura ? ` por ${formatearMoneda(factura.monto_factura)}` : "";
-    const items = factura?.cantidad_items
-      ? ` Tiene ${pluralizar(factura.cantidad_items, "ítem", "ítems")} de detalle.`
-      : "";
-    detalleConfirmarBaja.textContent =
-      `Se eliminará la factura #${id}${cliente && cliente !== "-" ? ` de ${cliente}` : ""}${monto}.${items} ` +
-      "También se eliminarán los pagos registrados. Esta acción no se puede deshacer.";
-  }
-
-  mostrarErrorConfirmarBaja("");
-  if (btnConfirmarBaja) btnConfirmarBaja.disabled = false;
-  modalConfirmarBaja.hidden = false;
-  document.body.classList.add("modal-abierto");
-  btnCancelarBaja?.focus();
-}
-
-function cerrarConfirmarBajaFactura() {
-  if (!modalConfirmarBaja) return;
-  modalConfirmarBaja.hidden = true;
-  if (!modalDetalleAbierto()) document.body.classList.remove("modal-abierto");
-  facturaAEliminarId = null;
-}
-
-async function confirmarBajaFactura() {
-  if (!facturaAEliminarId) return;
-  const id = facturaAEliminarId;
-
-  mostrarErrorConfirmarBaja("");
-  if (btnConfirmarBaja) btnConfirmarBaja.disabled = true;
+  const nuevoEstado = !facturaEstaBloqueada(factura);
+  if (boton) boton.disabled = true;
+  mostrarErrorListadoFacturas("");
 
   try {
-    const resultado = await window.facturacionAPI.deleteFactura(id);
-    if (resultado && resultado.changes === 0) {
-      mostrarErrorConfirmarBaja("La factura ya no existe.");
-      await cargarFacturacion();
-      if (btnConfirmarBaja) btnConfirmarBaja.disabled = false;
-      return;
-    }
-    cerrarConfirmarBajaFactura();
+    await window.facturacionAPI.setFacturaBloqueada(id, nuevoEstado);
     await cargarFacturacion();
   } catch (error) {
-    console.error("Error al eliminar factura:", error);
-    mostrarErrorConfirmarBaja(mensajeErrorFactura(error, "No se pudo eliminar la factura. Intentá de nuevo."));
-    if (btnConfirmarBaja) btnConfirmarBaja.disabled = false;
+    console.error("Error al cambiar el bloqueo de la factura:", error);
+    mostrarErrorListadoFacturas(
+      mensajeErrorFactura(error, "No se pudo cambiar el bloqueo de la factura. Intentá de nuevo.")
+    );
+    if (boton?.isConnected) boton.disabled = false;
   }
 }
-
-btnCancelarBaja?.addEventListener("click", cerrarConfirmarBajaFactura);
-btnConfirmarBaja?.addEventListener("click", confirmarBajaFactura);
-modalConfirmarBaja?.addEventListener("click", (e) => {
-  if (e.target === modalConfirmarBaja) cerrarConfirmarBajaFactura();
-});
 
 // ======================================================
 // ===  DETALLE DE FACTURA (modal ampliado)  ============
@@ -568,6 +525,8 @@ function construirResumenDetalle(detalle) {
   const estado = claseEstado(detalle.estado_cobro);
   const cliente = nombreClienteFactura(detalle.cliente_nombre, detalle.cliente_apellido);
   const proyecto = [detalle.tipo_proyecto, detalle.codigo_proyecto].filter(Boolean).join(" · ") || "-";
+  const bloqueada = facturaEstaBloqueada(detalle);
+  const accionBloqueo = bloqueada ? "Desbloquear" : "Bloquear";
 
   return `
     <div class="detalle-resumen">
@@ -590,6 +549,20 @@ function construirResumenDetalle(detalle) {
           ${escaparHtmlFactura(etiquetaEstado(detalle.estado_cobro))}
         </span></strong>
       </div>
+    </div>
+
+    <div class="detalle-bloqueo ${bloqueada ? "detalle-bloqueo--bloqueada" : ""}">
+      <div class="detalle-bloqueo-texto">
+        <span class="detalle-bloqueo-etiqueta">Estado de la factura</span>
+        <div class="detalle-bloqueo-linea">${crearChipBloqueoFactura(bloqueada)}</div>
+        <p class="detalle-bloqueo-nota">${bloqueada
+          ? "Marcada como cerrada. Podés desbloquearla cuando quieras; el bloqueo no impide gestionar ítems ni pagos."
+          : "Las facturas no se eliminan. Podés bloquearla para marcarla como cerrada."}</p>
+      </div>
+      <button type="button" class="btn-bloqueo-detalle ${bloqueada ? "btn-bloqueo-detalle--desbloquear" : ""}" data-bloqueada="${bloqueada ? "1" : "0"}" aria-pressed="${bloqueada ? "true" : "false"}">
+        ${bloqueada ? ICONO_DESBLOQUEAR : ICONO_BLOQUEAR}
+        <span>${accionBloqueo}</span>
+      </button>
     </div>
 
     <div class="detalle-montos">
@@ -781,6 +754,10 @@ function renderDetalleFactura(detalle) {
   contenidoDetalle.querySelectorAll(".btn-eliminar-pago").forEach((btn) => {
     btn.addEventListener("click", () => eliminarPagoDetalle(btn.dataset.id));
   });
+
+  contenidoDetalle.querySelector(".btn-bloqueo-detalle")?.addEventListener("click", (e) => {
+    alternarBloqueoFacturaDetalle(e.currentTarget);
+  });
 }
 
 async function cargarDetalleFactura(id) {
@@ -822,6 +799,24 @@ async function recargarDetalleActual() {
   if (!detalleActualId) return;
   listadoDesactualizado = true;
   await cargarDetalleFactura(detalleActualId);
+}
+
+async function alternarBloqueoFacturaDetalle(boton) {
+  if (!detalleActualId || !boton || boton.disabled) return;
+  const nuevoEstado = boton.dataset.bloqueada !== "1";
+  boton.disabled = true;
+  mostrarErrorDetalle("");
+
+  try {
+    await window.facturacionAPI.setFacturaBloqueada(detalleActualId, nuevoEstado);
+    await recargarDetalleActual();
+  } catch (error) {
+    console.error("Error al cambiar el bloqueo de la factura:", error);
+    mostrarErrorDetalle(
+      mensajeErrorFactura(error, "No se pudo cambiar el bloqueo de la factura. Intentá de nuevo.")
+    );
+    if (boton.isConnected) boton.disabled = false;
+  }
 }
 
 async function agregarItemManualDetalle() {
@@ -974,11 +969,7 @@ modalDetalle?.addEventListener("click", (e) => {
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   if (document.querySelector(".confirmacion-overlay")) return;
-  if (modalDetalleAbierto()) {
-    cerrarDetalle();
-    return;
-  }
-  if (modalConfirmarBaja && !modalConfirmarBaja.hidden) cerrarConfirmarBajaFactura();
+  if (modalDetalleAbierto()) cerrarDetalle();
 });
 
 // ======================================================
