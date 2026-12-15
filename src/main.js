@@ -39,7 +39,7 @@ import {
     guardarProveedor,
     getProveedorById,
     updateProveedor,
-    eliminarProveedor,
+    setProveedorActivo,
 
     // Funciones de Proyectos
     getProyectos,
@@ -241,9 +241,15 @@ ipcMain.handle("update-proveedor", requireRole('administrador')(withAudit('Prove
     }
 )));
 
-ipcMain.handle("delete-proveedor", requireRole('administrador')(withAudit('Proveedores', 'baja')(
+ipcMain.handle("desactivar-proveedor", requireRole('administrador')(withAudit('Proveedores', 'baja')(
     async (event, id) => {
-        return await eliminarProveedor(id);
+        return await setProveedorActivo(id, 0);
+    }
+)));
+
+ipcMain.handle("reactivar-proveedor", requireRole('administrador')(withAudit('Proveedores', 'modificacion')(
+    async (event, id) => {
+        return await setProveedorActivo(id, 1);
     }
 )));
 

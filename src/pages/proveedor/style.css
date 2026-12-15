@@ -213,6 +213,64 @@ body.body-formulario .clientes-container {
   display: none;
 }
 
+/* Interruptor Mostrar inactivos */
+.toggle-inactivos {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  font-size: 13.5px;
+  color: var(--pv-texto-suave);
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.toggle-inactivos input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.toggle-track {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  background: #ddd5e6;
+  transition: background 0.18s ease;
+}
+
+.toggle-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(30, 15, 50, 0.25);
+  transition: transform 0.18s ease;
+}
+
+.toggle-inactivos input:checked + .toggle-track {
+  background: var(--pv-violeta);
+}
+
+.toggle-inactivos input:checked + .toggle-track .toggle-thumb {
+  transform: translateX(16px);
+}
+
+.toggle-inactivos input:focus-visible + .toggle-track {
+  box-shadow: 0 0 0 3px rgba(123, 31, 162, 0.2);
+}
+
+.toggle-texto {
+  line-height: 1;
+}
+
 /* Resumen */
 .listado-resumen {
   display: flex;
@@ -249,9 +307,14 @@ body.body-formulario .clientes-container {
   background: currentColor;
 }
 
-.chip-proveedores {
-  background: #f3ecfa;
-  color: #6a2a8f;
+.chip-activo {
+  background: #e7f7ee;
+  color: #197a44;
+}
+
+.chip-inactivo {
+  background: #f0edf4;
+  color: #6b6478;
 }
 
 .contador {
@@ -302,8 +365,27 @@ body.body-formulario .clientes-container {
   background: #fbf8fe;
 }
 
+.tabla-proveedores tbody tr.proveedor-inactivo {
+  background: #fbfafc;
+}
+
+.tabla-proveedores tbody tr.proveedor-inactivo:hover {
+  background: #f8f5fb;
+}
+
+.tabla-proveedores tbody tr.proveedor-inactivo .proveedor-nombre {
+  color: #5f546e;
+}
+
 .celda-proveedor {
   min-width: 170px;
+}
+
+.proveedor-identidad {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .proveedor-nombre {
@@ -362,7 +444,8 @@ body.body-formulario .clientes-container {
 }
 
 .btn-editar,
-.btn-eliminar-proveedor {
+.btn-desactivar-proveedor,
+.btn-reactivar-proveedor {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -387,20 +470,39 @@ body.body-formulario .clientes-container {
   color: var(--pv-violeta);
 }
 
-.btn-eliminar-proveedor {
+.btn-desactivar-proveedor {
   margin-left: 6px;
-  border: 1px solid #f0d7d9;
-  color: var(--pv-peligro);
+  border: 1px solid #f0dcc2;
+  color: #8d4b00;
 }
 
-.btn-eliminar-proveedor:hover {
-  background: #fdf1f2;
-  border-color: #e7bcc1;
-  color: var(--pv-peligro-oscuro);
+.btn-desactivar-proveedor:hover {
+  background: #fdf6ec;
+  border-color: #e6c9a4;
+  color: #743d00;
+}
+
+.btn-reactivar-proveedor {
+  margin-left: 6px;
+  border: 1px solid #cfe7d6;
+  color: #197a44;
+}
+
+.btn-reactivar-proveedor:hover {
+  background: #eef8f1;
+  border-color: #b3dcc0;
+  color: #135f35;
+}
+
+.btn-desactivar-proveedor:disabled,
+.btn-reactivar-proveedor:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .btn-editar svg,
-.btn-eliminar-proveedor svg {
+.btn-desactivar-proveedor svg,
+.btn-reactivar-proveedor svg {
   flex: none;
 }
 
@@ -595,7 +697,8 @@ body.body-formulario .clientes-container {
 
 .btn-cancelar,
 .btn-guardar,
-.btn-peligro {
+.btn-peligro,
+.btn-reactivar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -642,6 +745,43 @@ body.body-formulario .clientes-container {
   background: #fdf1f2;
   border-color: #e7bcc1;
   color: var(--pv-peligro-oscuro);
+}
+
+.btn-reactivar {
+  border: 1px solid #cfe7d6;
+  background: #fff;
+  color: #197a44;
+}
+
+.btn-reactivar:hover {
+  background: #eef8f1;
+  border-color: #b3dcc0;
+  color: #135f35;
+}
+
+/* Aviso de estado en la ficha (por ejemplo, tras reactivar) */
+.aviso-proveedor {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border: 1px solid #cfe7d6;
+  border-radius: 10px;
+  background: #eef8f1;
+  color: #135f35;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.aviso-proveedor.visible {
+  display: flex;
+}
+
+.aviso-proveedor::before {
+  content: "✓";
+  flex: none;
+  font-weight: 700;
 }
 
 /* ===== Modal de baja ===== */
@@ -718,15 +858,15 @@ body.body-formulario .clientes-container {
   flex-wrap: wrap;
 }
 
-.btn-eliminar {
+.btn-desactivar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 10px 20px;
   border: none;
   border-radius: 10px;
-  background: #b3261e;
-  color: #fff;
+  background: #ffb74d;
+  color: #6b3600;
   font: inherit;
   font-size: 14px;
   font-weight: 600;
@@ -734,18 +874,18 @@ body.body-formulario .clientes-container {
   transition: background 0.15s ease;
 }
 
-.btn-eliminar:hover {
-  background: #94201a;
+.btn-desactivar:hover {
+  background: #ffa726;
 }
 
-.btn-eliminar:disabled {
-  background: #dcb5b2;
-  color: #fff5f4;
+.btn-desactivar:disabled {
+  background: #f0dcc2;
+  color: #8c7358;
   cursor: not-allowed;
 }
 
-.btn-eliminar:disabled:hover {
-  background: #dcb5b2;
+.btn-desactivar:disabled:hover {
+  background: #f0dcc2;
 }
 
 /* Foco accesible */
@@ -957,7 +1097,8 @@ input:focus-visible {
   }
 
   .tabla-proveedores td.celda-acciones .btn-editar,
-  .tabla-proveedores td.celda-acciones .btn-eliminar-proveedor {
+  .tabla-proveedores td.celda-acciones .btn-desactivar-proveedor,
+  .tabla-proveedores td.celda-acciones .btn-reactivar-proveedor {
     flex: 1;
     justify-content: center;
     margin-left: 0;
@@ -973,7 +1114,8 @@ input:focus-visible {
 
   .form-botones .btn-cancelar,
   .form-botones .btn-guardar,
-  .form-botones .btn-peligro {
+  .form-botones .btn-peligro,
+  .form-botones .btn-reactivar {
     width: 100%;
   }
 
@@ -982,7 +1124,7 @@ input:focus-visible {
   }
 
   .eliminar-botones .btn-cancelar,
-  .eliminar-botones .btn-eliminar {
+  .eliminar-botones .btn-desactivar {
     flex: 1;
   }
 }

@@ -92,6 +92,7 @@ export async function initDatabase(electronApp = app) {
   await migrarProyectoActivo(db);
   await migrarProductoActivo(db);
   await migrarIndiceProductoActivo(db);
+  await migrarProveedorActivo(db);
 
   return db;
 }
@@ -247,6 +248,38 @@ function migrarIndiceProductoActivo(database) {
         });
       }
     );
+  });
+}
+
+// Migración idempotente: agrega Proveedor.activo a bases creadas antes de
+// implementar la baja por desactivación. Los proveedores existentes quedan
+// activos. No borra ni reinicia nada.
+function migrarProveedorActivo(database) {
+  return new Promise((resolve, reject) => {
+    database.all('PRAGMA table_info(Proveedor)', (err, columnas) => {
+      if (err) {
+        reject(err);
+        return;
+      }
+
+      const yaExiste = (columnas || []).some((columna) => columna.name === 'activo');
+      if (yaExiste) {
+        resolve();
+        return;
+      }
+
+      database.run(
+        'ALTER TABLE Proveedor ADD COLUMN activo INTEGER NOT NULL DEFAULT 1',
+        (alterErr) => {
+          if (alterErr) {
+            reject(alterErr);
+            return;
+          }
+          console.log('Migración aplicada: columna Proveedor.activo agregada.');
+          resolve();
+        }
+      );
+    });
   });
 }
 
@@ -740,42 +773,15 @@ export const updateProveedor = (id, data) => {
   });
 };
 
-// Cuenta los productos que referencian al proveedor, incluidos los eliminados
-// lógicamente: si se borrara el proveedor se perdería quién provee cada producto.
-const contarProductosDeProveedor = (id) => {
+// Baja lógica: el proveedor deja de listarse y de ofrecerse para productos
+// nuevos, pero conserva sus datos y las referencias de los productos que ya
+// lo tenían (trazabilidad). Se puede reactivar cuando se quiera.
+export const setProveedorActivo = (id, activo) => {
   return new Promise((resolve, reject) => {
     const database = getDbOrThrow();
-    database.get(
-      'SELECT COUNT(*) AS total FROM Producto WHERE id_proveedor = ?',
-      [id],
-      (err, row) => {
-        if (err) {
-          reject(err);
-        } else {
-          resolve(row?.total ?? 0);
-        }
-      }
-    );
-  });
-};
-
-const mensajeProveedorConProductos = (total) =>
-  `No se puede eliminar el proveedor porque tiene ${total} ${total === 1 ? 'producto asociado' : 'productos asociados'}.`;
-
-export const eliminarProveedor = async (id) => {
-  const database = getDbOrThrow();
-
-  const productos = await contarProductosDeProveedor(id);
-  if (productos > 0) throw new Error(mensajeProveedorConProductos(productos));
-
-  // El DELETE vuelve a chequear que no haya productos para que el control y la
-  // baja sean atómicos si el estado cambia entre la consulta y el borrado.
-  const resultado = await new Promise((resolve, reject) => {
     database.run(
-      `DELETE FROM Proveedor
-        WHERE id_proveedor = ?
-          AND NOT EXISTS (SELECT 1 FROM Producto WHERE id_proveedor = ?)`,
-      [id, id],
+      'UPDATE Proveedor SET activo = ? WHERE id_proveedor = ?',
+      [activo ? 1 : 0, id],
       function (err) {
         if (err) {
           reject(err);
@@ -785,13 +791,6 @@ export const eliminarProveedor = async (id) => {
       }
     );
   });
-
-  if (resultado.changes === 0) {
-    const restantes = await contarProductosDeProveedor(id);
-    if (restantes > 0) throw new Error(mensajeProveedorConProductos(restantes));
-  }
-
-  return resultado;
 };
 
 // ======================================

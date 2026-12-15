@@ -56,7 +56,8 @@
 			email TEXT,
 			telefono TEXT,
 			direccion TEXT,
-			codigo_postal TEXT
+			codigo_postal TEXT,
+			activo INTEGER NOT NULL DEFAULT 1
 		);
 
 		CREATE TABLE Producto (
