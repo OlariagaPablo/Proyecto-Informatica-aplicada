@@ -81,6 +81,12 @@
           <option value="pagada">Pagadas</option>
         </select>
       </label>
+
+      <label class="toggle-borradores" for="mostrar-borradores">
+        <input type="checkbox" id="mostrar-borradores" role="switch">
+        <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
+        <span class="toggle-texto">Mostrar borradores</span>
+      </label>
     </section>
 
     <section class="listado-resumen" aria-label="Resumen del listado">
@@ -100,6 +106,10 @@
         <span class="chip chip-pendiente">
           <span class="chip-dot" aria-hidden="true"></span>
           <span id="facturas-pendientes">0</span> pendientes
+        </span>
+        <span class="chip chip-borrador">
+          <span class="chip-dot" aria-hidden="true"></span>
+          <span id="facturas-borradores">0</span> <span id="etiqueta-borradores">borradores</span>
         </span>
       </div>
       <p class="contador" id="contador-listado" aria-live="polite">Mostrando 0 de 0 facturas</p>
