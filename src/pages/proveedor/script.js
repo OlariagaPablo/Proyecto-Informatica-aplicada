@@ -2,9 +2,14 @@
 
 // ---------- Navegación ----------
 
-// Botón "home" -> vuelve al index
+// Botón "home" del listado -> vuelve al index
 document.getElementById("home")?.addEventListener("click", () => {
   window.location.href = "../../index.html";
+});
+
+// Flecha de volver de alta y modificación -> vuelve a la lista
+document.getElementById("volver-proveedores")?.addEventListener("click", () => {
+  window.location.href = "proveedor.html";
 });
 
 // Botón "+ Agregar" -> va a agregarProveedor.html
