@@ -33,9 +33,14 @@ async function getProveedorById(id) {
   }
 }
 
-async function deleteProveedor(id) {
+async function desactivarProveedor(id) {
   if (!id) throw new Error("No se encontró el ID del proveedor en la URL.");
-  return await window.proveedorAPI.deleteProveedor(id);
+  return await window.proveedorAPI.desactivarProveedor(id);
+}
+
+async function reactivarProveedor(id) {
+  if (!id) throw new Error("No se encontró el ID del proveedor en la URL.");
+  return await window.proveedorAPI.reactivarProveedor(id);
 }
 
 
@@ -57,11 +62,14 @@ async function obtenerProveedorPorId() {
 // ---------- PROVEEDORES: Listado ----------
 
 const contenedorProveedores = document.getElementById("contenedor");
-const esListadoProveedores = !!contenedorProveedores && !!document.getElementById("proveedores-total");
+const esListadoProveedores = !!contenedorProveedores && !!document.getElementById("proveedores-activos");
 const inputBusquedaProveedores = document.getElementById("buscar-proveedor");
 const btnLimpiarProveedores = document.getElementById("limpiar-busqueda");
-const totalProveedores = document.getElementById("proveedores-total");
-const etiquetaProveedores = document.getElementById("etiqueta-proveedores");
+const toggleInactivosProveedores = document.getElementById("mostrar-inactivos");
+const activosProveedores = document.getElementById("proveedores-activos");
+const inactivosProveedores = document.getElementById("proveedores-inactivos");
+const etiquetaActivosProveedores = document.getElementById("etiqueta-activos");
+const etiquetaInactivosProveedores = document.getElementById("etiqueta-inactivos");
 const contadorProveedores = document.getElementById("contador-listado");
 const errorProveedores = document.getElementById("error-msg");
 
@@ -70,12 +78,14 @@ const ICONO_LAPIZ_PROVEEDOR = `<svg viewBox="0 0 24 24" width="15" height="15" f
   <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
 </svg>`;
 
-const ICONO_ELIMINAR_PROVEEDOR = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  <path d="M3 6h18"></path>
-  <path d="M8 6V4h8v2"></path>
-  <path d="m19 6-1 14H6L5 6"></path>
-  <path d="M10 11v5"></path>
-  <path d="M14 11v5"></path>
+const ICONO_DESACTIVAR_PROVEEDOR = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M12 3v9"></path>
+  <path d="M18.4 6.6a9 9 0 1 1-12.8 0"></path>
+</svg>`;
+
+const ICONO_REACTIVAR_PROVEEDOR = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M3 3v5h5"></path>
+  <path d="M3.05 13a9 9 0 1 0 2.13-5.36L3 8"></path>
 </svg>`;
 
 const ICONO_CAMION = `<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -138,16 +148,21 @@ function limpiarBusquedaProveedores() {
   cargarProveedores();
 }
 
-function actualizarResumenProveedores({ total, visibles }) {
+function actualizarResumenProveedores({ activos, inactivos, visibles, incluirInactivos }) {
+  if (activosProveedores) activosProveedores.textContent = activos;
+  if (inactivosProveedores) inactivosProveedores.textContent = inactivos;
+  if (etiquetaActivosProveedores) etiquetaActivosProveedores.textContent = activos === 1 ? "activo" : "activos";
+  if (etiquetaInactivosProveedores) etiquetaInactivosProveedores.textContent = inactivos === 1 ? "inactivo" : "inactivos";
+
+  if (!contadorProveedores) return;
+
+  const total = incluirInactivos ? activos + inactivos : activos;
   const sustantivo = total === 1 ? "proveedor" : "proveedores";
-  if (totalProveedores) totalProveedores.textContent = total;
-  if (etiquetaProveedores) etiquetaProveedores.textContent = sustantivo;
-  if (contadorProveedores) {
-    contadorProveedores.textContent = `Mostrando ${visibles} de ${total} ${sustantivo}`;
-  }
+  const sufijo = incluirInactivos ? "" : (total === 1 ? " activo" : " activos");
+  contadorProveedores.textContent = `Mostrando ${visibles} de ${total} ${sustantivo}${sufijo}`;
 }
 
-function crearEstadoVacioProveedores({ hayProveedores, conFiltro }) {
+function crearEstadoVacioProveedores({ hayProveedores, conFiltro, incluirInactivos, hayInactivos }) {
   const caja = document.createElement("div");
   caja.className = "estado-vacio";
   caja.innerHTML = `<div class="estado-vacio-icono">${ICONO_CAMION}</div>`;
@@ -165,9 +180,24 @@ function crearEstadoVacioProveedores({ hayProveedores, conFiltro }) {
     boton.addEventListener("click", () => {
       window.location.href = "agregarProveedor.html";
     });
-  } else {
+  } else if (conFiltro) {
     encabezado.textContent = "No se encontraron proveedores";
     texto.textContent = "Probá con otro nombre, correo, teléfono, dirección o código postal.";
+    boton.className = "btn-secundario";
+    boton.textContent = "Limpiar filtros";
+    boton.addEventListener("click", limpiarBusquedaProveedores);
+  } else if (!incluirInactivos && hayInactivos) {
+    encabezado.textContent = "No hay proveedores activos";
+    texto.textContent = "Todos los proveedores están desactivados. Podés verlos activando “Mostrar inactivos”.";
+    boton.className = "btn-secundario";
+    boton.textContent = "Mostrar inactivos";
+    boton.addEventListener("click", () => {
+      if (toggleInactivosProveedores) toggleInactivosProveedores.checked = true;
+      cargarProveedores();
+    });
+  } else {
+    encabezado.textContent = "No se encontraron proveedores";
+    texto.textContent = "Probá cambiando los filtros del listado.";
     boton.className = "btn-secundario";
     boton.textContent = "Limpiar filtros";
     boton.addEventListener("click", limpiarBusquedaProveedores);
@@ -187,6 +217,8 @@ function crearFilaProveedor(proveedor) {
     ? lineasContacto.join("")
     : '<span class="contacto-linea contacto-vacio">Sin contacto</span>';
 
+  const inactivo = Number(proveedor?.activo) === 0;
+
   const productos = Number(proveedor?.productos_count) || 0;
   const textoProductos = productos === 0
     ? "Sin productos"
@@ -197,13 +229,30 @@ function crearFilaProveedor(proveedor) {
     ? "proveedor-productos"
     : "proveedor-productos proveedor-productos-vacio";
 
+  const chipEstado = `<span class="chip ${inactivo ? "chip-inactivo" : "chip-activo"}">
+      <span class="chip-dot" aria-hidden="true"></span>${inactivo ? "Inactivo" : "Activo"}
+    </span>`;
+
+  const accionEstado = inactivo
+    ? `<button type="button" class="btn-reactivar-proveedor" value="${proveedor.id_proveedor}" title="Reactivar proveedor">
+        ${ICONO_REACTIVAR_PROVEEDOR}
+        <span>Reactivar</span>
+      </button>`
+    : `<button type="button" class="btn-desactivar-proveedor" value="${proveedor.id_proveedor}" title="Desactivar proveedor">
+        ${ICONO_DESACTIVAR_PROVEEDOR}
+        <span>Desactivar</span>
+      </button>`;
+
   const fila = document.createElement("tr");
-  fila.className = "fila-proveedor";
+  fila.className = "fila-proveedor" + (inactivo ? " proveedor-inactivo" : "");
   fila.id = `proveedor-${proveedor.id_proveedor}`;
 
   fila.innerHTML = `
     <td class="celda-proveedor" data-label="Proveedor">
-      <span class="proveedor-nombre">${escaparHtmlProveedor(proveedor.nombre || "Sin nombre")}</span>
+      <span class="proveedor-identidad">
+        <span class="proveedor-nombre">${escaparHtmlProveedor(proveedor.nombre || "Sin nombre")}</span>
+        ${chipEstado}
+      </span>
       <span class="${claseProductos}">${escaparHtmlProveedor(textoProductos)}</span>
     </td>
     <td class="celda-contacto" data-label="Contacto">
@@ -216,10 +265,7 @@ function crearFilaProveedor(proveedor) {
         ${ICONO_LAPIZ_PROVEEDOR}
         <span>Editar</span>
       </button>
-      <button type="button" class="btn-eliminar-proveedor" value="${proveedor.id_proveedor}" title="Eliminar proveedor">
-        ${ICONO_ELIMINAR_PROVEEDOR}
-        <span>Eliminar</span>
-      </button>
+      ${accionEstado}
     </td>
   `;
 
@@ -256,9 +302,24 @@ function conectarAccionesProveedores() {
     });
   });
 
-  contenedorProveedores.querySelectorAll(".btn-eliminar-proveedor").forEach((btn) => {
+  contenedorProveedores.querySelectorAll(".btn-desactivar-proveedor").forEach((btn) => {
     btn.addEventListener("click", () => {
       window.location.href = `eliminarProveedor.html?id=${btn.value}`;
+    });
+  });
+
+  contenedorProveedores.querySelectorAll(".btn-reactivar-proveedor").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      try {
+        await reactivarProveedor(btn.value);
+        await cargarProveedores();
+      } catch (error) {
+        console.error("Error al reactivar proveedor:", error);
+        mostrarErrorProveedores("No se pudo reactivar el proveedor. Intentá de nuevo.");
+      } finally {
+        btn.disabled = false;
+      }
     });
   });
 }
@@ -270,21 +331,31 @@ async function cargarProveedores() {
   try {
     mostrarErrorProveedores("");
     const proveedores = await getProveedores();
-    const total = proveedores.length;
+    const activos = proveedores.filter((proveedor) => Number(proveedor.activo) !== 0);
+    const inactivos = proveedores.filter((proveedor) => Number(proveedor.activo) === 0);
+    const incluirInactivos = !!toggleInactivosProveedores?.checked;
+    const base = incluirInactivos ? proveedores : activos;
     const termino = normalizarTextoProveedor((inputBusquedaProveedores?.value || "").trim());
     const visibles = termino
-      ? proveedores.filter((proveedor) => coincideBusquedaProveedor(proveedor, termino))
-      : proveedores;
+      ? base.filter((proveedor) => coincideBusquedaProveedor(proveedor, termino))
+      : base;
 
-    actualizarResumenProveedores({ total, visibles: visibles.length });
+    actualizarResumenProveedores({
+      activos: activos.length,
+      inactivos: inactivos.length,
+      visibles: visibles.length,
+      incluirInactivos
+    });
     actualizarBotonLimpiarProveedores();
 
     contenedorProveedores.innerHTML = "";
 
     if (visibles.length === 0) {
       contenedorProveedores.appendChild(crearEstadoVacioProveedores({
-        hayProveedores: total > 0,
-        conFiltro: !!termino
+        hayProveedores: proveedores.length > 0,
+        conFiltro: !!termino,
+        incluirInactivos,
+        hayInactivos: inactivos.length > 0
       }));
       return;
     }
@@ -306,6 +377,7 @@ if (esListadoProveedores) {
   inputBusquedaProveedores?.addEventListener("input", alCambiarBusqueda);
   inputBusquedaProveedores?.addEventListener("search", alCambiarBusqueda);
   btnLimpiarProveedores?.addEventListener("click", limpiarBusquedaProveedores);
+  toggleInactivosProveedores?.addEventListener("change", cargarProveedores);
 }
 
 // ---------- CRUD: Validaciones ----------
@@ -487,6 +559,27 @@ async function updateProveedor() {
   }
 }
 
+// Proveedor cargado en modificarProveedor.html (para saber si está activo)
+let proveedorActual = null;
+
+function mostrarAvisoProveedor(mensaje) {
+  const aviso = document.getElementById("aviso-proveedor");
+  if (!aviso) return;
+  aviso.textContent = mensaje || "";
+  aviso.classList.toggle("visible", !!mensaje);
+}
+
+// El botón de la ficha cambia entre "Desactivar" y "Reactivar" según el estado.
+function actualizarBotonEstadoProveedor() {
+  const btn = document.getElementById("btn-eliminar");
+  if (!btn || !proveedorActual) return;
+
+  const inactivo = Number(proveedorActual.activo) === 0;
+  btn.textContent = inactivo ? "Reactivar" : "Desactivar";
+  btn.className = inactivo ? "btn-reactivar" : "btn-peligro";
+  btn.title = inactivo ? "Reactivar proveedor" : "Desactivar proveedor";
+}
+
 function initFormSubmitModificar() {
   const form = document.getElementById("form-modificar-proveedor");
   const btnEliminar = document.getElementById("btn-eliminar");
@@ -496,13 +589,29 @@ function initFormSubmitModificar() {
     await updateProveedor();
   });
 
-  btnEliminar?.addEventListener("click", (e) => {
+  btnEliminar?.addEventListener("click", async (e) => {
     e.preventDefault();
     const params = new URLSearchParams(window.location.search);
     const id = params.get("id");
-    if (id) {
-      window.location.href = `eliminarProveedor.html?id=${id}`;
+    if (!id) return;
+
+    if (proveedorActual && Number(proveedorActual.activo) === 0) {
+      btnEliminar.disabled = true;
+      try {
+        await reactivarProveedor(id);
+        proveedorActual.activo = 1;
+        actualizarBotonEstadoProveedor();
+        mostrarAvisoProveedor("Proveedor reactivado. Vuelve a aparecer en el listado y en los productos nuevos.");
+      } catch (error) {
+        console.error("Error al reactivar proveedor:", error);
+        mostrarError("No se pudo reactivar el proveedor. Intentá de nuevo.");
+      } finally {
+        btnEliminar.disabled = false;
+      }
+      return;
     }
+
+    window.location.href = `eliminarProveedor.html?id=${id}`;
   });
 }
 
@@ -511,21 +620,23 @@ function initFormSubmitModificar() {
 
 function rellenarFormulario(proveedor) {
   if (proveedor) {
+    proveedorActual = proveedor;
     document.getElementById("mod-nombre").value = proveedor.nombre || "";
     document.getElementById("mod-telefono").value = proveedor.telefono || "";
     document.getElementById("mod-email").value = proveedor.email || "";
     document.getElementById("mod-direccion").value = proveedor.direccion || "";
     document.getElementById("mod-codigo_postal").value = proveedor.codigo_postal || "";
+    actualizarBotonEstadoProveedor();
   }
 }
 
 
-// ---------- Eliminar Proveedor ----------
+// ---------- Desactivar / Reactivar Proveedor ----------
 
 // Electron prefija los errores del proceso principal: se deja solo el mensaje real.
 function mensajeErrorProveedor(error) {
   const bruto = (error?.message || "").trim();
-  if (!bruto) return "No se pudo eliminar el proveedor. Intentá de nuevo.";
+  if (!bruto) return "No se pudo desactivar el proveedor. Intentá de nuevo.";
   return bruto
     .replace(/^Error invoking remote method '[^']+':\s*/i, "")
     .replace(/^Error:\s*/i, "");
@@ -541,13 +652,16 @@ function initEliminarProveedor() {
   const btnCancelar = document.getElementById("cancelar-eliminar");
   const btnConfirmar = document.getElementById("confirmar-eliminar");
 
-  const bloquear = (mensaje) => {
-    if (titulo) titulo.textContent = "No se puede eliminar este proveedor";
+  const mostrarAviso = (mensaje) => {
+    if (!aviso) return;
+    aviso.textContent = mensaje;
+    aviso.hidden = false;
+  };
+
+  const bloquear = (tituloTexto, mensaje) => {
+    if (titulo) titulo.textContent = tituloTexto;
     detalle?.setAttribute("hidden", "");
-    if (aviso) {
-      aviso.textContent = mensaje;
-      aviso.hidden = false;
-    }
+    mostrarAviso(mensaje);
     if (btnConfirmar) btnConfirmar.disabled = true;
   };
 
@@ -556,48 +670,64 @@ function initEliminarProveedor() {
     window.history.back();
   });
 
-  // Confirmar queda deshabilitado hasta comprobar que no haya productos.
+  // Confirmar queda deshabilitado hasta comprobar el estado del proveedor.
   if (btnConfirmar) btnConfirmar.disabled = true;
 
   const comprobarProveedor = async () => {
     if (!id) {
-      bloquear("No se encontró el proveedor en la URL. Volvé al listado e intentá de nuevo.");
+      bloquear(
+        "No se encontró el proveedor",
+        "Falta el identificador en la URL. Volvé al listado e intentá de nuevo."
+      );
       return;
     }
 
     try {
       const proveedor = await getProveedorById(id);
       if (!proveedor) {
-        bloquear("No se encontró el proveedor. Puede que ya se haya eliminado.");
+        bloquear(
+          "No se encontró el proveedor",
+          "Puede que se haya desactivado mientras tanto. Volvé al listado para verlo."
+        );
         return;
       }
 
+      if (Number(proveedor.activo) === 0) {
+        bloquear(
+          "Este proveedor ya está desactivado",
+          "Podés reactivarlo desde el listado activando “Mostrar inactivos”."
+        );
+        return;
+      }
+
+      if (titulo) titulo.textContent = `¿Desactivar ${proveedor.nombre}?`;
+
       const productos = Number(proveedor.productos_count) || 0;
       if (productos > 0) {
-        const sustantivo = productos === 1 ? "producto asociado" : "productos asociados";
-        bloquear(`Tiene ${productos} ${sustantivo}. Para conservar la trazabilidad de quién provee cada producto, reasigná los productos a otro proveedor antes de dar de baja este registro.`);
-        return;
+        const sustantivo = productos === 1 ? "producto seguirá asociado" : "productos seguirán asociados";
+        mostrarAviso(`${productos} ${sustantivo} a este proveedor para conservar la trazabilidad.`);
       }
 
       if (btnConfirmar) btnConfirmar.disabled = false;
     } catch (error) {
-      console.error("Error al comprobar los productos del proveedor:", error);
-      bloquear(mensajeErrorProveedor(error));
+      console.error("Error al comprobar el proveedor:", error);
+      bloquear("No se pudo cargar el proveedor", mensajeErrorProveedor(error));
     }
   };
 
-  // Confirmar eliminación
+  // Confirmar desactivación
   btnConfirmar?.addEventListener("click", async () => {
     if (!id) return;
 
     if (btnConfirmar) btnConfirmar.disabled = true;
 
     try {
-      await deleteProveedor(id);
+      await desactivarProveedor(id);
       window.location.href = "proveedor.html";
     } catch (error) {
-      console.error("Error al eliminar proveedor:", error);
-      bloquear(mensajeErrorProveedor(error));
+      console.error("Error al desactivar proveedor:", error);
+      mostrarAviso(mensajeErrorProveedor(error));
+      if (btnConfirmar) btnConfirmar.disabled = false;
     }
   });
 

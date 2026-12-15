@@ -3,20 +3,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Eliminar Proveedor</title>
+  <title>Desactivar Proveedor</title>
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
 </head>
 <body class="body-eliminar">
   <div class="eliminar-modal">
-    <h2 id="eliminar-titulo">¿Eliminar este proveedor?</h2>
+    <h2 id="eliminar-titulo">¿Desactivar este proveedor?</h2>
     <p class="eliminar-detalle" id="eliminar-detalle">
-      Se quitará del directorio de proveedores.
+      Dejará de aparecer en el listado y no se podrá asignar a productos nuevos. Los productos que ya lo tienen conservarán este proveedor para mantener la trazabilidad. Podés reactivarlo cuando quieras.
     </p>
     <p class="eliminar-aviso" id="eliminar-aviso" hidden></p>
     <div class="eliminar-botones">
       <button type="button" class="btn-cancelar" id="cancelar-eliminar">Cancelar</button>
-      <button type="button" class="btn-eliminar" id="confirmar-eliminar">Confirmar</button>
+      <button type="button" class="btn-desactivar" id="confirmar-eliminar">Desactivar</button>
     </div>
   </div>
 </body>
