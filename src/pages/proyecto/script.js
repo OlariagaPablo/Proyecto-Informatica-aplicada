@@ -546,6 +546,203 @@ if (esListadoProyectos) {
 }
 
 
+// ---------- PROYECTO: Validaciones de formulario ----------
+
+// Campos del proyecto en el orden en que aparecen en los formularios.
+// El prefijo "mod-" se usa en modificarProyecto.html.
+const CAMPOS_PROYECTO = [
+  "cliente",
+  "tipo",
+  "direccion",
+  "costo",
+  "duracion",
+  "fecha",
+  "codigo"
+];
+
+// Reglas por campo. Los valores llegan recortados con trim.
+const REGLAS_PROYECTO = {
+  cliente: (valor) => valor !== "",
+  tipo: (valor) => valor.length >= 3 && valor.length <= 80 && /\p{L}/u.test(valor),
+  direccion: (valor) => valor.length >= 3 && valor.length <= 100 && /\p{L}/u.test(valor),
+  costo: (valor) => valor !== "" && Number.isFinite(Number(valor)) && Number(valor) >= 0,
+  duracion: (valor) => valor !== "" && Number.isInteger(Number(valor)) && Number(valor) >= 0,
+  fecha: (valor) => /^\d{4}-\d{2}-\d{2}$/.test(valor),
+  codigo: (valor) => valor === "" || (valor.length >= 2 && valor.length <= 30)
+};
+
+// Mensajes por defecto de cada campo.
+const MENSAJES_PROYECTO = {
+  cliente: "Seleccioná un cliente.",
+  tipo: "Ingresá un tipo de proyecto (3 a 80 caracteres).",
+  direccion: "Ingresá una dirección (3 a 100 caracteres).",
+  costo: "Ingresá un costo válido (0 o mayor).",
+  duracion: "Ingresá una duración válida (0 días o más).",
+  fecha: "Seleccioná una fecha válida.",
+  codigo: "El código debe tener entre 2 y 30 caracteres."
+};
+
+// Fecha de hoy en formato YYYY-MM-DD, armada con la fecha local para no
+// correrse un día por la conversión a UTC.
+function fechaHoyISO() {
+  const hoy = new Date();
+  const mes = String(hoy.getMonth() + 1).padStart(2, "0");
+  const dia = String(hoy.getDate()).padStart(2, "0");
+  return `${hoy.getFullYear()}-${mes}-${dia}`;
+}
+
+function limpiarMensajeCampoProyecto(id) {
+  const err = document.getElementById(`err-${id}`);
+  if (!err) return;
+  err.textContent = MENSAJES_PROYECTO[id.replace(/^mod-/, "")] || "";
+}
+
+function setErrorProyecto(id, mensaje) {
+  const input = document.getElementById(id);
+  const err = document.getElementById(`err-${id}`);
+  if (!input) return;
+
+  input.classList.remove("valid");
+  input.classList.add("error");
+  input.setAttribute("aria-invalid", "true");
+
+  // Re-dispara la animación de sacudida
+  input.style.animation = "none";
+  void input.offsetHeight;
+  input.style.animation = "";
+
+  if (err) {
+    err.textContent = mensaje || MENSAJES_PROYECTO[id.replace(/^mod-/, "")] || "";
+    err.classList.add("visible");
+  }
+}
+
+function setValidProyecto(id) {
+  const input = document.getElementById(id);
+  const err = document.getElementById(`err-${id}`);
+  if (!input) return;
+
+  input.classList.remove("error");
+  input.classList.add("valid");
+  input.removeAttribute("aria-invalid");
+
+  if (err) {
+    limpiarMensajeCampoProyecto(id);
+    err.classList.remove("visible");
+  }
+}
+
+// Deja el campo sin estado visual (por ejemplo, un opcional vacío).
+function limpiarEstadoCampoProyecto(id) {
+  const input = document.getElementById(id);
+  const err = document.getElementById(`err-${id}`);
+  if (!input) return;
+
+  input.classList.remove("error", "valid");
+  input.removeAttribute("aria-invalid");
+
+  if (err) {
+    limpiarMensajeCampoProyecto(id);
+    err.classList.remove("visible");
+  }
+}
+
+// Mensaje especial cuando la fecha del alta es anterior a hoy.
+function mensajeErrorProyecto(id, valor) {
+  const campo = id.replace(/^mod-/, "");
+  if (campo === "fecha" && !id.startsWith("mod-") && valor && valor < fechaHoyISO()) {
+    return "La fecha no puede ser anterior a hoy.";
+  }
+  return "";
+}
+
+function validarCampoProyecto(id) {
+  const input = document.getElementById(id);
+  if (!input) return true;
+
+  const campo = id.replace(/^mod-/, "");
+  const valor = String(input.value ?? "").trim();
+  const regla = REGLAS_PROYECTO[campo];
+  let valido = !!regla && regla(valor);
+
+  // En el alta no se permiten fechas anteriores a hoy.
+  if (valido && campo === "fecha" && !id.startsWith("mod-")) {
+    valido = valor >= fechaHoyISO();
+  }
+
+  if (valido) {
+    // El código es opcional: si está vacío no se marca ni en verde ni en rojo.
+    if (campo === "codigo" && valor === "") {
+      limpiarEstadoCampoProyecto(id);
+    } else {
+      setValidProyecto(id);
+    }
+  } else {
+    setErrorProyecto(id, mensajeErrorProyecto(id, valor));
+  }
+
+  return valido;
+}
+
+// Valida todos los campos del formulario visible. `prefijo` es "" para el
+// alta y "mod-" para la modificación.
+function validarFormularioProyecto(prefijo = "") {
+  let valido = true;
+  let primerInvalido = null;
+
+  CAMPOS_PROYECTO.forEach((campo) => {
+    const id = `${prefijo}${campo}`;
+    if (!document.getElementById(id)) return;
+
+    if (!validarCampoProyecto(id)) {
+      valido = false;
+      if (!primerInvalido) primerInvalido = document.getElementById(id);
+    }
+  });
+
+  if (primerInvalido) primerInvalido.focus();
+  return valido;
+}
+
+function inicializarValidacionesProyecto(prefijo = "") {
+  // En el alta, el selector de fecha no deja elegir días anteriores a hoy.
+  if (!prefijo) {
+    const fecha = document.getElementById("fecha");
+    if (fecha) fecha.min = fechaHoyISO();
+  }
+
+  CAMPOS_PROYECTO.forEach((campo) => {
+    const input = document.getElementById(`${prefijo}${campo}`);
+    if (!input) return;
+
+    input.addEventListener("blur", () => validarCampoProyecto(input.id));
+    input.addEventListener("input", () => {
+      mostrarErrorFormulario("");
+      if (input.classList.contains("error")) validarCampoProyecto(input.id);
+    });
+    input.addEventListener("change", () => {
+      mostrarErrorFormulario("");
+      if (input.classList.contains("error")) validarCampoProyecto(input.id);
+    });
+  });
+}
+
+// Aviso superior del formulario para errores del backend.
+function mostrarErrorFormulario(mensaje) {
+  const aviso = document.getElementById("mensaje-error");
+  if (!aviso) return;
+
+  if (!mensaje) {
+    aviso.textContent = "";
+    aviso.style.display = "none";
+    return;
+  }
+
+  aviso.textContent = mensaje;
+  aviso.style.display = "flex";
+}
+
+
 // ---------- PROYECTO: Agregar ----------
 
 async function createProyecto() {
@@ -565,6 +762,7 @@ async function createProyecto() {
     window.location.href = "proyecto.html";
   } catch (error) {
     console.error("Error al crear proyecto:", error);
+    mostrarErrorFormulario("No se pudo guardar el proyecto. Intentá de nuevo.");
   }
 }
 
@@ -572,6 +770,7 @@ function initFormSubmitProyecto() {
   const form = document.getElementById("form-agregar-proyecto");
   form?.addEventListener("submit", (e) => {
     e.preventDefault();
+    if (!validarFormularioProyecto()) return;
     createProyecto();
   });
 }
@@ -600,6 +799,7 @@ async function updateProyecto() {
     window.location.href = "proyecto.html";
   } catch (error) {
     console.error("Error al actualizar proyecto:", error);
+    mostrarErrorFormulario("No se pudo guardar el proyecto. Intentá de nuevo.");
   }
 }
 
@@ -625,6 +825,7 @@ function rellenarFormularioProyecto(proyecto) {
 function initFormSubmitModificarProyecto() {
   document.getElementById("btn-guardar")?.addEventListener("click", (e) => {
     e.preventDefault();
+    if (!validarFormularioProyecto("mod-")) return;
     updateProyecto();
   });
 
@@ -656,6 +857,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (pathname.includes("agregarProyecto.html")) {
     await cargarClientes();
     await cargarEmpleadosCheckboxes("empleados-checkboxes");
+    inicializarValidacionesProyecto();
     initFormSubmitProyecto();
   }
 
@@ -667,6 +869,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const idsAsignados = (proyecto.empleados || []).map((e) => e.id_empleado);
       await cargarEmpleadosCheckboxes("mod-empleados-checkboxes", idsAsignados);
     }
+    inicializarValidacionesProyecto("mod-");
     initFormSubmitModificarProyecto();
   }
 
