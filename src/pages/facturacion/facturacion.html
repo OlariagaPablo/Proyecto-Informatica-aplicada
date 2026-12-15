@@ -6,40 +6,134 @@
   <title>Facturación</title>
   <link rel="stylesheet" href="./style.css">
 </head>
-<body>
-  <div class="clientes-container">
-    <header class="clientes-header">
-      <button id="home" class="btn-volver">←</button>
-      <h1>Facturación</h1>
-      <button id="btn-add-factura" class="btn-agregar">+ Agregar</button>
+<body class="body-listado">
+  <div class="facturacion-container">
+    <header class="facturacion-header">
+      <div class="header-titulo">
+        <button id="home" class="btn-volver" type="button" aria-label="Volver al inicio" title="Volver">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5"></path>
+            <path d="m12 19-7-7 7-7"></path>
+          </svg>
+        </button>
+        <div class="header-texto">
+          <h1>Facturación</h1>
+          <p class="subtitulo">Facturas emitidas, cobros y saldos</p>
+        </div>
+      </div>
+
+      <button id="btn-add-factura" class="btn-agregar" type="button">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+          <path d="M12 5v14"></path>
+          <path d="M5 12h14"></path>
+        </svg>
+        <span>Nueva factura</span>
+      </button>
     </header>
 
-    <section class="facturacion-resumen" id="facturacion-resumen" aria-live="polite">
-      <article class="resumen-card resumen-card--total">
+    <section class="facturacion-resumen" id="facturacion-resumen" aria-label="Resumen de facturación">
+      <article class="resumen-card">
         <span class="resumen-label">Total facturado</span>
         <strong class="resumen-valor" id="resumen-total">$ 0,00</strong>
       </article>
       <article class="resumen-card">
-        <span class="resumen-label">Facturas</span>
-        <strong class="resumen-valor" id="facturacion-count">0</strong>
+        <span class="resumen-label">Total cobrado</span>
+        <strong class="resumen-valor resumen-valor--cobrado" id="resumen-cobrado">$ 0,00</strong>
       </article>
       <article class="resumen-card">
-        <span class="resumen-label">Ticket promedio</span>
-        <strong class="resumen-valor" id="resumen-promedio">$ 0,00</strong>
+        <span class="resumen-label">Saldo pendiente</span>
+        <strong class="resumen-valor resumen-valor--saldo" id="resumen-saldo">$ 0,00</strong>
+      </article>
+      <article class="resumen-card">
+        <span class="resumen-label">Facturas</span>
+        <strong class="resumen-valor" id="facturacion-count">0</strong>
+        <span class="resumen-detalle" id="resumen-estados">0 pagadas · 0 parciales · 0 pendientes</span>
       </article>
     </section>
 
-    <main id="contenedor" class="clientes-lista">
-    </main>
+    <section class="listado-toolbar" aria-label="Búsqueda y filtros de facturas">
+      <div class="buscador">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-3.5-3.5"></path>
+        </svg>
+        <input
+          type="search"
+          id="buscar-factura"
+          placeholder="Buscar por número, cliente o proyecto"
+          aria-label="Buscar facturas"
+          autocomplete="off"
+        >
+        <button type="button" id="limpiar-busqueda" class="limpiar-busqueda" aria-label="Limpiar búsqueda" title="Limpiar búsqueda" hidden>
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <path d="M18 6 6 18"></path>
+            <path d="m6 6 12 12"></path>
+          </svg>
+        </button>
+      </div>
+
+      <label class="filtro-estado" for="filtro-estado">
+        <span>Estado</span>
+        <select id="filtro-estado">
+          <option value="">Todos</option>
+          <option value="pendiente">Pendientes</option>
+          <option value="parcial">Parciales</option>
+          <option value="pagada">Pagadas</option>
+        </select>
+      </label>
+    </section>
+
+    <section class="listado-resumen" aria-label="Resumen del listado">
+      <div class="chips-resumen">
+        <span class="chip chip-total">
+          <span class="chip-dot" aria-hidden="true"></span>
+          <span id="facturas-total">0</span> <span id="etiqueta-total">facturas</span>
+        </span>
+        <span class="chip chip-pagada">
+          <span class="chip-dot" aria-hidden="true"></span>
+          <span id="facturas-pagadas">0</span> pagadas
+        </span>
+        <span class="chip chip-parcial">
+          <span class="chip-dot" aria-hidden="true"></span>
+          <span id="facturas-parciales">0</span> parciales
+        </span>
+        <span class="chip chip-pendiente">
+          <span class="chip-dot" aria-hidden="true"></span>
+          <span id="facturas-pendientes">0</span> pendientes
+        </span>
+      </div>
+      <p class="contador" id="contador-listado" aria-live="polite">Mostrando 0 de 0 facturas</p>
+    </section>
+
+    <div id="error-listado" class="error-notification" role="alert"></div>
+
+    <main id="contenedor" class="listado-facturas"></main>
   </div>
 
   <div id="modal-detalle" class="modal-overlay" hidden>
-    <div class="modal-contenido" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
+    <div class="modal-contenido modal-contenido--detalle" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
       <header class="modal-header">
         <h2 id="modal-titulo">Detalle de factura</h2>
-        <button type="button" id="btn-cerrar-modal" class="btn-cerrar-modal" aria-label="Cerrar">×</button>
+        <button type="button" id="btn-cerrar-modal" class="btn-cerrar-modal" aria-label="Cerrar detalle" title="Cerrar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <path d="M18 6 6 18"></path>
+            <path d="m6 6 12 12"></path>
+          </svg>
+        </button>
       </header>
       <div id="detalle-contenido" class="detalle-contenido"></div>
+    </div>
+  </div>
+
+  <div id="modal-confirmar-baja" class="modal-overlay" hidden>
+    <div class="modal-contenido modal-contenido--chico" role="alertdialog" aria-modal="true" aria-labelledby="confirmar-titulo" aria-describedby="confirmar-detalle">
+      <h2 id="confirmar-titulo">¿Eliminar la factura?</h2>
+      <p id="confirmar-detalle" class="confirmar-detalle"></p>
+      <p id="confirmar-error" class="error-inline" role="alert" hidden></p>
+      <div class="modal-botones">
+        <button type="button" id="cancelar-baja" class="btn-cancelar">Cancelar</button>
+        <button type="button" id="confirmar-baja" class="btn-peligro-solido">Eliminar</button>
+      </div>
     </div>
   </div>
 
