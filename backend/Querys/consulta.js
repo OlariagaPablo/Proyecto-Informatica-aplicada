@@ -93,6 +93,7 @@ export async function initDatabase(electronApp = app) {
   await migrarProductoActivo(db);
   await migrarIndiceProductoActivo(db);
   await migrarProveedorActivo(db);
+  await migrarFacturacionBloqueada(db);
 
   return db;
 }
@@ -276,6 +277,37 @@ function migrarProveedorActivo(database) {
             return;
           }
           console.log('Migración aplicada: columna Proveedor.activo agregada.');
+          resolve();
+        }
+      );
+    });
+  });
+}
+
+// Migración idempotente: agrega Facturacion.bloqueada a bases creadas antes
+// del bloqueo manual. Las facturas existentes quedan activas (bloqueada = 0).
+function migrarFacturacionBloqueada(database) {
+  return new Promise((resolve, reject) => {
+    database.all('PRAGMA table_info(Facturacion)', (err, columnas) => {
+      if (err) {
+        reject(err);
+        return;
+      }
+
+      const yaExiste = (columnas || []).some((columna) => columna.name === 'bloqueada');
+      if (yaExiste) {
+        resolve();
+        return;
+      }
+
+      database.run(
+        'ALTER TABLE Facturacion ADD COLUMN bloqueada INTEGER NOT NULL DEFAULT 0 CHECK (bloqueada IN (0, 1))',
+        (alterErr) => {
+          if (alterErr) {
+            reject(alterErr);
+            return;
+          }
+          console.log('Migración aplicada: columna Facturacion.bloqueada agregada.');
           resolve();
         }
       );
@@ -1574,7 +1606,7 @@ export const getFacturasResumen = async () => {
   const rows = await dbAll(
     database,
     `SELECT F.id_facturacion, F.fecha AS fecha_facturacion,
-            F.id_proyecto,
+            F.id_proyecto, F.bloqueada,
             P.tipo AS tipo_proyecto, P.costo AS monto_proyecto,
             P.duracion AS duracion_dias, P.direccion AS ubicacion_proyecto,
             P.codigo AS codigo_proyecto,
@@ -1606,6 +1638,7 @@ export const getFacturasResumen = async () => {
     );
     return {
       ...row,
+      bloqueada: row.bloqueada ? 1 : 0,
       monto_factura: totales.monto_facturado,
       total_items: totales.total_items,
       cantidad_items: Number(row.cantidad_items) || 0,
@@ -1641,17 +1674,35 @@ export const getFacturasResumen = async () => {
   };
 };
 
-// Baja definitiva de una factura. Los ítems y pagos asociados se
-// eliminan en cascada (ItemFactura y RegistroPagos tienen ON DELETE
-// CASCADE, y la conexión activa PRAGMA foreign_keys = ON).
-export const eliminarFactura = (id_facturacion) => {
-  return new Promise((resolve, reject) => {
-    const database = getDbOrThrow();
-    database.run('DELETE FROM Facturacion WHERE id_facturacion = ?', id_facturacion, function (err) {
-      if (err) reject(err);
-      else resolve({ changes: this.changes });
-    });
-  });
+// Las facturas no se eliminan: solo se bloquean o desbloquean manualmente.
+// El bloqueo es una marca de estado y no impide gestionar ítems ni pagos.
+export const setFacturaBloqueada = async (id_facturacion, bloqueada) => {
+  const database = getDbOrThrow();
+
+  if (bloqueada !== true && bloqueada !== false && bloqueada !== 1 && bloqueada !== 0) {
+    throw new Error('El estado de bloqueo no es válido.');
+  }
+
+  const id = Number(id_facturacion);
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new Error('La factura no existe.');
+  }
+
+  const factura = await dbGet(
+    database,
+    'SELECT id_facturacion FROM Facturacion WHERE id_facturacion = ?',
+    [id]
+  );
+  if (!factura) throw new Error('La factura no existe.');
+
+  const valor = bloqueada === true || bloqueada === 1 ? 1 : 0;
+  await dbRun(
+    database,
+    'UPDATE Facturacion SET bloqueada = ? WHERE id_facturacion = ?',
+    [valor, id]
+  );
+
+  return { id_facturacion: id, bloqueada: valor };
 };
 
  
@@ -1863,7 +1914,7 @@ export const getFacturaDetalle = async (id_facturacion) => {
 
   const factura = await dbGet(
     database,
-    `SELECT F.id_facturacion, F.fecha, F.id_proyecto,
+    `SELECT F.id_facturacion, F.fecha, F.id_proyecto, F.bloqueada,
             P.tipo AS tipo_proyecto, P.codigo AS codigo_proyecto,
             P.costo AS costo_presupuestado, P.direccion AS ubicacion_proyecto,
             C.nombre AS cliente_nombre, C.apellido AS cliente_apellido,
@@ -1903,6 +1954,7 @@ export const getFacturaDetalle = async (id_facturacion) => {
 
   return {
     ...factura,
+    bloqueada: factura.bloqueada ? 1 : 0,
     items,
     pagos,
     monto_facturado: totales.monto_facturado,

@@ -122,6 +122,7 @@
 			id_cliente INTEGER,
 			id_proyecto INTEGER,
 			fecha TEXT,
+			bloqueada INTEGER NOT NULL DEFAULT 0 CHECK (bloqueada IN (0, 1)),
 			FOREIGN KEY (id_cliente) REFERENCES Cliente(id_cliente) ON DELETE SET NULL,
 			FOREIGN KEY (id_proyecto) REFERENCES Proyecto(id_proyecto) ON DELETE SET NULL
 		);
