@@ -6,34 +6,61 @@
   <title>Nueva Factura</title>
   <link rel="stylesheet" href="./style.css">
 </head>
-<body>
-  <div class="clientes-container">
-    <header class="clientes-header">
-      <button id="home" class="btn-volver">←</button>
-      <h1>Nueva Factura</h1>
+<body class="body-formulario">
+  <div class="facturacion-container facturacion-container--form">
+    <header class="facturacion-header">
+      <div class="header-titulo">
+        <button id="home" class="btn-volver" type="button" aria-label="Volver al inicio" title="Volver">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5"></path>
+            <path d="m12 19-7-7 7-7"></path>
+          </svg>
+        </button>
+        <div class="header-texto">
+          <h1>Nueva factura</h1>
+          <p class="subtitulo">Elegí el proyecto y la fecha de emisión</p>
+        </div>
+      </div>
     </header>
 
     <main>
-      <form id="form-agregar-factura" class="form-cliente">
-        <div id="mensaje-error" class="error-notification"></div>
+      <form id="form-agregar-factura" class="form-cliente" novalidate>
+        <div id="mensaje-error" class="error-notification" role="alert"></div>
 
-        <label for="proyecto-factura">Proyecto</label>
-        <select id="proyecto-factura" class="select-proveedor" required>
-          <option value="">Seleccione un Proyecto</option>
-        </select>
+        <div class="campo">
+          <label for="proyecto-factura">Proyecto</label>
+          <select id="proyecto-factura" class="select-factura" required>
+            <option value="">Seleccione un Proyecto</option>
+          </select>
+          <span class="error-msg" id="err-proyecto-factura">Seleccioná un proyecto para facturar.</span>
+        </div>
 
-        <label for="cliente-factura">Cliente</label>
-        <input type="text" id="cliente-factura" readonly placeholder="Se completa al elegir un proyecto">
+        <div class="campo">
+          <label for="cliente-factura">Cliente</label>
+          <input type="text" id="cliente-factura" readonly placeholder="Se completa al elegir un proyecto">
+        </div>
 
-        <label for="costo-factura">Costo del proyecto</label>
-        <input type="text" id="costo-factura" readonly placeholder="Se completa al elegir un proyecto">
+        <div class="campo">
+          <label for="costo-factura">Costo del proyecto</label>
+          <input type="text" id="costo-factura" readonly placeholder="Se completa al elegir un proyecto">
+        </div>
 
-        <label for="fecha-factura">Fecha</label>
-        <input type="date" id="fecha-factura" required>
+        <div class="campo">
+          <label for="fecha-factura">Fecha</label>
+          <input type="date" id="fecha-factura" required>
+          <span class="error-msg" id="err-fecha-factura">Seleccioná una fecha para la factura.</span>
+        </div>
+
+        <section class="vista-items" id="vista-items" aria-live="polite" hidden>
+          <h2 class="vista-items-titulo">Productos del proyecto</h2>
+          <p class="vista-items-nota">Se cargarán como ítems de detalle. El monto facturado es el costo del proyecto.</p>
+          <ul id="vista-items-lista" class="vista-items-lista"></ul>
+          <p id="vista-items-vacio" class="vista-items-vacio" hidden>El proyecto no tiene productos asignados; la factura se creará sin ítems de detalle.</p>
+        </section>
 
         <div class="form-botones">
           <button type="button" class="btn-cancelar" id="btn-cancelar">Cancelar</button>
-          <button type="submit" class="btn-guardar">Guardar Factura</button>
+          <button type="submit" class="btn-guardar" id="btn-guardar">Guardar factura</button>
         </div>
       </form>
     </main>

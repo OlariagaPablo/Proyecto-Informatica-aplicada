@@ -1437,10 +1437,89 @@ export const eliminarEmpleado = (id) => {
 // ===  FUNCIONES DE FACTURACION  ========
 // ======================================
 
+const dbAll = (database, sql, params = []) =>
+  new Promise((resolve, reject) => {
+    database.all(sql, params, (err, rows) => (err ? reject(err) : resolve(rows || [])));
+  });
+
+const redondear2 = (valor) => Math.round((Number(valor) || 0) * 100) / 100;
+
+const FECHA_ISO_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+const METODOS_PAGO = [
+  'Efectivo',
+  'Transferencia',
+  'Tarjeta de débito',
+  'Tarjeta de crédito',
+  'Cheque',
+  'Otro'
+];
+
+// Estado de cobro derivado de los pagos: no se guarda en la base.
+const calcularEstadoCobro = (totalFacturado, totalPagado) => {
+  const total = redondear2(totalFacturado);
+  const pagado = redondear2(totalPagado);
+  if (pagado <= 0) return 'pendiente';
+  if (total > 0 && pagado + 0.009 >= total) return 'pagada';
+  return 'parcial';
+};
+
+// El monto de la factura es el costo del proyecto (dato que siempre existe);
+// los ítems son el desglose y los pagos se comparan contra ese monto.
+// Si el proyecto ya no está o no tiene costo, se usa la suma de ítems.
+const calcularTotalesFactura = (costoProyecto, totalItems, totalPagado) => {
+  const items = redondear2(totalItems);
+  const montoFacturado = costoProyecto == null ? items : redondear2(costoProyecto);
+  const pagado = redondear2(totalPagado);
+  return {
+    monto_facturado: montoFacturado,
+    total_items: items,
+    total_pagado: pagado,
+    saldo_pendiente: redondear2(Math.max(0, montoFacturado - pagado)),
+    estado_cobro: calcularEstadoCobro(montoFacturado, pagado)
+  };
+};
+
+const obtenerTotalesFactura = async (database, id_facturacion) => {
+  const factura = await dbGet(
+    database,
+    `SELECT F.id_facturacion, P.costo AS costo_proyecto
+       FROM Facturacion F
+       LEFT JOIN Proyecto P ON F.id_proyecto = P.id_proyecto
+      WHERE F.id_facturacion = ?`,
+    [id_facturacion]
+  );
+  if (!factura) return null;
+
+  const itemsRow = await dbGet(
+    database,
+    `SELECT COALESCE(SUM(cantidad * precio_unitario), 0) AS total
+       FROM ItemFactura WHERE id_facturacion = ?`,
+    [id_facturacion]
+  );
+  const pagosRow = await dbGet(
+    database,
+    `SELECT COALESCE(SUM(monto_pago), 0) AS total
+       FROM RegistroPagos WHERE id_facturacion = ?`,
+    [id_facturacion]
+  );
+
+  return calcularTotalesFactura(
+    factura.costo_proyecto,
+    itemsRow?.total,
+    pagosRow?.total
+  );
+};
+
 export const crearFactura = (id_proyecto, fecha) => {
   return new Promise((resolve, reject) => {
     const database = getDbOrThrow();
- 
+
+    if (!fecha || !FECHA_ISO_REGEX.test(String(fecha).trim())) {
+      reject(new Error('Seleccioná una fecha válida para la factura.'));
+      return;
+    }
+
     database.get(
       'SELECT id_cliente FROM Proyecto WHERE id_proyecto = ? AND activo = 1',
       [id_proyecto],
@@ -1453,7 +1532,7 @@ export const crearFactura = (id_proyecto, fecha) => {
  
         database.run(
           'INSERT INTO Facturacion (id_proyecto, fecha) VALUES (?, ?)',
-          [id_proyecto, fecha],
+          [id_proyecto, String(fecha).trim()],
           function (err) {
             if (err) reject(err);
             else resolve({ id_facturacion: this.lastID, id_proyecto, fecha });
@@ -1486,53 +1565,80 @@ export const getFacturas = () => {
 };
 
 // Resumen de facturación: una sola consulta con agregados por factura.
-// El monto de la factura es el costo del proyecto (P.costo), que es el
-// dato que siempre existe. Una factura cargada se considera válida y sin
-// deuda, así que no se calculan estados, saldos ni pagos.
-// Se usan LEFT JOIN para no perder facturas cuyo proyecto o cliente
-// haya sido eliminado.
-export const getFacturasResumen = () => {
-  return new Promise((resolve, reject) => {
-    const database = getDbOrThrow();
-    database.all(
-      `SELECT F.id_facturacion, F.fecha AS fecha_facturacion,
-              F.id_proyecto,
-              P.tipo AS tipo_proyecto, P.costo AS monto_factura,
-              P.duracion AS duracion_dias, P.direccion AS ubicacion_proyecto,
-              P.codigo AS codigo_proyecto,
-              C.nombre AS nombre_cliente, C.telefono AS telefono_cliente, C.id_cliente,
-              COALESCE((
-                SELECT SUM(I.cantidad * I.precio_unitario)
-                FROM ItemFactura I
-                WHERE I.id_facturacion = F.id_facturacion
-              ), 0) AS total_items
-       FROM Facturacion F
-       LEFT JOIN Proyecto P ON F.id_proyecto = P.id_proyecto
-       LEFT JOIN Cliente C ON P.id_cliente = C.id_cliente
-       ORDER BY F.fecha DESC, F.id_facturacion DESC`,
-      (err, rows) => {
-        if (err) return reject(err);
+// El monto de la factura es el costo del proyecto (P.costo); los ítems son
+// el desglose y los pagos definen el estado de cobro (pendiente, parcial o
+// pagada). Se usan LEFT JOIN para no perder facturas cuyo proyecto o
+// cliente haya sido eliminado.
+export const getFacturasResumen = async () => {
+  const database = getDbOrThrow();
+  const rows = await dbAll(
+    database,
+    `SELECT F.id_facturacion, F.fecha AS fecha_facturacion,
+            F.id_proyecto,
+            P.tipo AS tipo_proyecto, P.costo AS monto_proyecto,
+            P.duracion AS duracion_dias, P.direccion AS ubicacion_proyecto,
+            P.codigo AS codigo_proyecto,
+            C.nombre AS nombre_cliente, C.apellido AS apellido_cliente,
+            C.telefono AS telefono_cliente, P.id_cliente,
+            COALESCE((
+              SELECT SUM(I.cantidad * I.precio_unitario)
+              FROM ItemFactura I
+              WHERE I.id_facturacion = F.id_facturacion
+            ), 0) AS total_items,
+            (SELECT COUNT(*) FROM ItemFactura I
+              WHERE I.id_facturacion = F.id_facturacion) AS cantidad_items,
+            COALESCE((
+              SELECT SUM(R.monto_pago)
+              FROM RegistroPagos R
+              WHERE R.id_facturacion = F.id_facturacion
+            ), 0) AS total_pagado
+     FROM Facturacion F
+     LEFT JOIN Proyecto P ON F.id_proyecto = P.id_proyecto
+     LEFT JOIN Cliente C ON P.id_cliente = C.id_cliente
+     ORDER BY F.fecha DESC, F.id_facturacion DESC`
+  );
 
-        const facturas = rows.map((row) => ({
-          ...row,
-          monto_factura: Number(row.monto_factura) || 0,
-          total_items: Number(row.total_items) || 0
-        }));
-
-        const totalFacturado = facturas.reduce((acc, f) => acc + f.monto_factura, 0);
-        const cantidad = facturas.length;
-
-        resolve({
-          facturas,
-          resumen: {
-            cantidad,
-            total_facturado: totalFacturado,
-            promedio: cantidad > 0 ? totalFacturado / cantidad : 0
-          }
-        });
-      }
+  const facturas = rows.map((row) => {
+    const totales = calcularTotalesFactura(
+      row.monto_proyecto,
+      row.total_items,
+      row.total_pagado
     );
+    return {
+      ...row,
+      monto_factura: totales.monto_facturado,
+      total_items: totales.total_items,
+      cantidad_items: Number(row.cantidad_items) || 0,
+      total_pagado: totales.total_pagado,
+      saldo_pendiente: totales.saldo_pendiente,
+      estado_cobro: totales.estado_cobro
+    };
   });
+
+  const cantidad = facturas.length;
+  const totalFacturado = redondear2(
+    facturas.reduce((acc, f) => acc + f.monto_factura, 0)
+  );
+  const totalCobrado = redondear2(
+    facturas.reduce((acc, f) => acc + f.total_pagado, 0)
+  );
+  const saldoPendiente = redondear2(
+    facturas.reduce((acc, f) => acc + f.saldo_pendiente, 0)
+  );
+
+  return {
+    facturas,
+    resumen: {
+      cantidad,
+      total_facturado: totalFacturado,
+      total_cobrado: totalCobrado,
+      saldo_pendiente: saldoPendiente,
+      promedio: cantidad > 0 ? redondear2(totalFacturado / cantidad) : 0,
+      pagadas: facturas.filter((f) => f.estado_cobro === 'pagada').length,
+      parciales: facturas.filter((f) => f.estado_cobro === 'parcial').length,
+      pendientes: facturas.filter((f) => f.estado_cobro === 'pendiente').length
+    }
+  };
 };
 
 // Baja definitiva de una factura. Los ítems y pagos asociados se
@@ -1602,25 +1708,49 @@ export const crearItemsDesdeProyecto = (id_facturacion, id_proyecto) => {
   });
 };
  
-// Ítem manual (sin producto): mano de obra, cableado, etc.
-export const agregarItemManual = (id_facturacion, item) => {
-  return new Promise((resolve, reject) => {
-    const database = getDbOrThrow();
-    const stmt = database.prepare(
-      `INSERT INTO ItemFactura (id_facturacion, descripcion, id_producto, cantidad, precio_unitario)
-       VALUES (?, ?, NULL, ?, ?)`
-    );
-    stmt.run(
-      id_facturacion,
-      item.descripcion,
-      item.cantidad || 1,
-      item.precio_unitario,
-      function (err) {
-        if (err) reject(err);
-        else resolve({ id_item: this.lastID, ...item });
-      }
-    );
-  });
+// Ítem manual (sin producto): mano de obra, cableado, etc. Es parte del
+// desglose informativo de la factura; no modifica el monto facturado ni el
+// stock del proyecto.
+export const agregarItemManual = async (id_facturacion, item) => {
+  const database = getDbOrThrow();
+
+  const descripcion = String(item?.descripcion ?? '').trim();
+  if (!descripcion) throw new Error('Ingresá una descripción para el ítem.');
+  if (descripcion.length > 200) throw new Error('La descripción no puede superar los 200 caracteres.');
+
+  const cantidad = Number(item?.cantidad);
+  if (!Number.isInteger(cantidad) || cantidad <= 0) {
+    throw new Error('La cantidad debe ser un número entero mayor a 0.');
+  }
+
+  const precioUnitario = Number(item?.precio_unitario);
+  if (!Number.isFinite(precioUnitario) || precioUnitario < 0) {
+    throw new Error('Ingresá un precio unitario válido (mayor o igual a 0).');
+  }
+
+  const factura = await dbGet(
+    database,
+    'SELECT id_facturacion FROM Facturacion WHERE id_facturacion = ?',
+    [id_facturacion]
+  );
+  if (!factura) throw new Error('La factura no existe.');
+
+  const precio = redondear2(precioUnitario);
+  const resultado = await dbRun(
+    database,
+    `INSERT INTO ItemFactura (id_facturacion, descripcion, id_producto, cantidad, precio_unitario)
+     VALUES (?, ?, NULL, ?, ?)`,
+    [id_facturacion, descripcion, cantidad, precio]
+  );
+
+  return {
+    id_item: resultado.lastID,
+    id_facturacion,
+    descripcion,
+    id_producto: null,
+    cantidad,
+    precio_unitario: precio
+  };
 };
  
 export const getItemsDeFactura = (id_facturacion) => {
@@ -1651,25 +1781,50 @@ export const eliminarItemFactura = (id_item) => {
 // ===  REGISTRO DE PAGOS  =============
 // ======================================
  
-export const agregarPago = (id_facturacion, pago) => {
-  return new Promise((resolve, reject) => {
-    const database = getDbOrThrow();
-    const stmt = database.prepare(
-      `INSERT INTO RegistroPagos (fecha, metodo_pago, monto_pago, estado, id_facturacion)
-       VALUES (?, ?, ?, ?, ?)`
-    );
-    stmt.run(
-      pago.fecha,
-      pago.metodo_pago,
-      pago.monto_pago,
-      pago.estado || 'confirmado',
-      id_facturacion,
-      function (err) {
-        if (err) reject(err);
-        else resolve({ id_pago: this.lastID, ...pago });
-      }
-    );
-  });
+export const agregarPago = async (id_facturacion, pago) => {
+  const database = getDbOrThrow();
+
+  const fecha = String(pago?.fecha ?? '').trim();
+  if (!FECHA_ISO_REGEX.test(fecha)) {
+    throw new Error('Seleccioná una fecha válida para el pago.');
+  }
+
+  const metodoIngresado = String(pago?.metodo_pago ?? '').trim();
+  const metodoPago = METODOS_PAGO.find(
+    (metodo) => metodo.toLowerCase() === metodoIngresado.toLowerCase()
+  );
+  if (!metodoPago) throw new Error('Seleccioná un método de pago válido.');
+
+  const monto = redondear2(pago?.monto_pago);
+  if (!Number.isFinite(monto) || monto <= 0) {
+    throw new Error('Ingresá un monto de pago mayor a 0.');
+  }
+
+  const totales = await obtenerTotalesFactura(database, id_facturacion);
+  if (!totales) throw new Error('La factura no existe.');
+  if (totales.saldo_pendiente <= 0) {
+    throw new Error('La factura no tiene saldo pendiente.');
+  }
+  if (monto > totales.saldo_pendiente + 0.009) {
+    throw new Error('El monto no puede superar el saldo pendiente de la factura.');
+  }
+
+  const estado = pago?.estado || 'confirmado';
+  const resultado = await dbRun(
+    database,
+    `INSERT INTO RegistroPagos (fecha, metodo_pago, monto_pago, estado, id_facturacion)
+     VALUES (?, ?, ?, ?, ?)`,
+    [fecha, metodoPago, monto, estado, id_facturacion]
+  );
+
+  return {
+    id_pago: resultado.lastID,
+    id_facturacion,
+    fecha,
+    metodo_pago: metodoPago,
+    monto_pago: monto,
+    estado
+  };
 };
  
 export const getPagosDeFactura = (id_facturacion) => {
@@ -1700,59 +1855,63 @@ export const eliminarPago = (id_pago) => {
 // ===  DETALLE COMPLETO DE FACTURA  ===
 // ======================================
  
-// Trae la factura + sus ítems + sus pagos + los totales calculados
-// (total facturado, total pagado, saldo pendiente). Esto es lo que
-// resuelve el punto 3 que charlamos: acá SÍ se calcula el total real,
-// en vez de asumir Proyecto.costo.
-export const getFacturaDetalle = (id_facturacion) => {
-  return new Promise((resolve, reject) => {
-    const database = getDbOrThrow();
- 
-    database.get(
-      `SELECT F.id_facturacion, F.fecha, F.id_proyecto,
-              P.tipo AS tipo_proyecto, P.codigo AS codigo_proyecto, P.costo AS costo_presupuestado,
-              C.nombre AS cliente_nombre, C.apellido AS cliente_apellido
-       FROM Facturacion F
-       LEFT JOIN Proyecto P ON F.id_proyecto = P.id_proyecto
-       LEFT JOIN Cliente C ON P.id_cliente = C.id_cliente
-       WHERE F.id_facturacion = ?`,
-      [id_facturacion],
-      (err, factura) => {
-        if (err) return reject(err);
-        if (!factura) return resolve(null);
- 
-        database.all(
-          'SELECT * FROM ItemFactura WHERE id_facturacion = ?',
-          [id_facturacion],
-          (err, items) => {
-            if (err) return reject(err);
- 
-            database.all(
-              'SELECT * FROM RegistroPagos WHERE id_facturacion = ?',
-              [id_facturacion],
-              (err, pagos) => {
-                if (err) return reject(err);
- 
-                const totalFacturado = items.reduce(
-                  (acc, i) => acc + i.cantidad * i.precio_unitario, 0
-                );
-                const totalPagado = pagos.reduce((acc, p) => acc + p.monto_pago, 0);
- 
-                resolve({
-                  ...factura,
-                  items,
-                  pagos,
-                  total_facturado: totalFacturado,
-                  total_pagado: totalPagado,
-                  saldo_pendiente: totalFacturado - totalPagado
-                });
-              }
-            );
-          }
-        );
-      }
-    );
-  });
+// Trae la factura + sus ítems + sus pagos + los totales calculados.
+// El monto facturado es el costo del proyecto; total_items es el desglose
+// y el saldo/estado se calculan contra los pagos registrados.
+export const getFacturaDetalle = async (id_facturacion) => {
+  const database = getDbOrThrow();
+
+  const factura = await dbGet(
+    database,
+    `SELECT F.id_facturacion, F.fecha, F.id_proyecto,
+            P.tipo AS tipo_proyecto, P.codigo AS codigo_proyecto,
+            P.costo AS costo_presupuestado, P.direccion AS ubicacion_proyecto,
+            C.nombre AS cliente_nombre, C.apellido AS cliente_apellido,
+            C.telefono AS cliente_telefono
+     FROM Facturacion F
+     LEFT JOIN Proyecto P ON F.id_proyecto = P.id_proyecto
+     LEFT JOIN Cliente C ON P.id_cliente = C.id_cliente
+     WHERE F.id_facturacion = ?`,
+    [id_facturacion]
+  );
+  if (!factura) return null;
+
+  const items = await dbAll(
+    database,
+    'SELECT * FROM ItemFactura WHERE id_facturacion = ? ORDER BY id_item',
+    [id_facturacion]
+  );
+  const pagos = await dbAll(
+    database,
+    'SELECT * FROM RegistroPagos WHERE id_facturacion = ? ORDER BY fecha, id_pago',
+    [id_facturacion]
+  );
+
+  const totalItems = items.reduce(
+    (acc, i) => acc + (Number(i.cantidad) || 0) * (Number(i.precio_unitario) || 0),
+    0
+  );
+  const totalPagado = pagos.reduce(
+    (acc, p) => acc + (Number(p.monto_pago) || 0),
+    0
+  );
+  const totales = calcularTotalesFactura(
+    factura.costo_presupuestado,
+    totalItems,
+    totalPagado
+  );
+
+  return {
+    ...factura,
+    items,
+    pagos,
+    monto_facturado: totales.monto_facturado,
+    total_facturado: totales.monto_facturado,
+    total_items: totales.total_items,
+    total_pagado: totales.total_pagado,
+    saldo_pendiente: totales.saldo_pendiente,
+    estado_cobro: totales.estado_cobro
+  };
 };
  
 // ======================================
