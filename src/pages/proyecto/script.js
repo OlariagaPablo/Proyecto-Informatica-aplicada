@@ -11,9 +11,21 @@ document.getElementById("btn-add-proyecto")?.addEventListener("click", () => {
   window.location.href = "agregarProyecto.html";
 });
 
-document.getElementById("btn-cancelar")?.addEventListener("click", () => {
+document.getElementById("volver-proyectos")?.addEventListener("click", () => {
   window.location.href = "proyecto.html";
 });
+
+document.getElementById("btn-cancelar-modificar")?.addEventListener("click", () => {
+  window.location.href = "proyecto.html";
+});
+
+// Cancelar del alta vuelve al listado. En el modal de baja el botón usa
+// su propio listener (historial), por eso se acota al formulario de alta.
+if (document.getElementById("form-agregar-proyecto")) {
+  document.getElementById("btn-cancelar")?.addEventListener("click", () => {
+    window.location.href = "proyecto.html";
+  });
+}
 
 
 // ---------- Funciones Backend ----------

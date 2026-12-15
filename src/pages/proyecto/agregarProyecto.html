@@ -3,58 +3,74 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Añadir Proyecto</title>
+  <title>Agregar Proyecto</title>
   <link rel="stylesheet" href="./style.css">
 </head>
-<body>
-  <div class="proyectos-container">
+<body class="body-formulario">
+  <div class="proyectos-container proyectos-container--form">
     <header class="proyectos-header">
-      <button id="home" class="btn-volver">←</button>
+      <div class="header-titulo">
+        <button id="volver-proyectos" class="btn-volver" type="button" aria-label="Volver a proyectos" title="Volver a proyectos">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5"></path>
+            <path d="m12 19-7-7 7-7"></path>
+          </svg>
+        </button>
+        <div class="header-texto">
+          <h1>Nuevo proyecto</h1>
+          <p class="subtitulo">Completá los datos para agregar un proyecto</p>
+        </div>
+      </div>
     </header>
 
     <main>
       <form id="form-agregar-proyecto" class="form-proyecto">
-        <div id="mensaje-error" class="error-notification"></div>
+        <div id="mensaje-error" class="error-notification" role="alert"></div>
 
-        <h2>Proyectos &gt; Añadir</h2>
-
-        <!-- Cliente -->
-        <label for="cliente">Cliente</label>
-        <select id="cliente" required>
-          <option value="">Elegir Cliente</option>
-        </select>
-
-        <!-- Tipo -->
-        <label for="tipo">Tipo de Proyecto</label>
-        <input type="text" id="tipo" placeholder="Tipo de proyecto" required>
-
-        <!-- Dirección -->
-        <label for="direccion">Dirección</label>
-        <input type="text" id="direccion" placeholder="Dirección del proyecto" required>
-
-        <!-- Costo -->
-        <label for="costo">Costo total ($)</label>
-        <input type="number" id="costo" placeholder="Costo total" min="0" required>
-
-        <!-- Duración -->
-        <label for="duracion">Duración (días)</label>
-        <input type="number" id="duracion" placeholder="Duración en días" min="0" required>
-
-        <!-- Fecha -->
-        <label for="fecha">Fecha</label>
-        <input type="date" id="fecha" required>
-
-        <!-- Código -->
-        <label for="codigo">Código</label>
-        <input type="text" id="codigo" placeholder="Código del proyecto">
-
-        <!-- Empleados asignados -->
-        <label>Empleados asignados</label>
-        <div id="empleados-checkboxes" class="checkboxes-lista">
-          <!-- script.js llena esto con cargarEmpleadosCheckboxes() -->
+        <div class="campo">
+          <label for="cliente">Cliente</label>
+          <select id="cliente" required>
+            <option value="">Elegir cliente</option>
+          </select>
         </div>
 
-        <!-- Botones -->
+        <div class="campo">
+          <label for="tipo">Tipo de proyecto</label>
+          <input type="text" id="tipo" placeholder="Ej.: Instalación de paneles solares" required>
+        </div>
+
+        <div class="campo">
+          <label for="direccion">Dirección</label>
+          <input type="text" id="direccion" placeholder="Calle, número, ciudad" required>
+        </div>
+
+        <div class="campo">
+          <label for="costo">Costo total ($)</label>
+          <input type="number" id="costo" placeholder="Ej.: 1500000" min="0" required>
+        </div>
+
+        <div class="campo">
+          <label for="duracion">Duración (días)</label>
+          <input type="number" id="duracion" placeholder="Ej.: 30" min="0" required>
+        </div>
+
+        <div class="campo">
+          <label for="fecha">Fecha</label>
+          <input type="date" id="fecha" required>
+        </div>
+
+        <div class="campo">
+          <label for="codigo">Código</label>
+          <input type="text" id="codigo" placeholder="Código del proyecto">
+        </div>
+
+        <div class="campo">
+          <label id="empleados-label">Empleados asignados</label>
+          <div id="empleados-checkboxes" class="checkboxes-lista" role="group" aria-labelledby="empleados-label">
+            <!-- script.js llena esto con cargarEmpleadosCheckboxes() -->
+          </div>
+        </div>
+
         <div class="form-botones">
           <button type="button" class="btn-cancelar" id="btn-cancelar">Cancelar</button>
           <button type="submit" class="btn-guardar">Guardar</button>
