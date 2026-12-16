@@ -95,7 +95,6 @@ body {
 .form-cliente input.error {
   border-color: #e53e3e;
   box-shadow: 0 0 0 3px rgba(229, 62, 62, 0.15);
-  animation: shake 0.3s ease;
 }
 
 .form-cliente input.valid {
@@ -122,13 +121,6 @@ body {
 .error-msg::before {
   content: "⚠";
   font-size: 0.9rem;
-}
-
-@keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  25%      { transform: translateX(-5px); }
-  50%      { transform: translateX(5px); }
-  75%      { transform: translateX(-3px); }
 }
 
 @keyframes fadeIn {
@@ -1005,7 +997,6 @@ body {
 .body-formulario .form-cliente input.error {
   border-color: #e53e3e;
   box-shadow: 0 0 0 3px rgba(229, 62, 62, 0.15);
-  animation: shake 0.3s ease;
 }
 
 .body-formulario .form-cliente input.valid {

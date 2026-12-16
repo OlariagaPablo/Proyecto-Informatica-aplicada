@@ -131,11 +131,6 @@ function setError(id, mensaje) {
   input.classList.remove('valid');
   input.classList.add('error');
 
-  // Re-dispara la animación de sacudida
-  input.style.animation = 'none';
-  void input.offsetHeight;
-  input.style.animation = '';
-
   if (err) {
     err.textContent = mensaje || input.dataset.errorDefault || err.textContent;
     err.classList.add('visible');
