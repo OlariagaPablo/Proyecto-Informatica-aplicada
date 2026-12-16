@@ -73,8 +73,8 @@
   };
 
   const REGLAS_EMPLEADO = {
-    nombre:        val => /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ'\- ]{2,50}$/.test(val),
-    apellido:      val => /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ'\- ]{2,50}$/.test(val),
+    nombre:        val => /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ'\- ]{1,50}$/.test(val),
+    apellido:      val => /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ'\- ]{1,50}$/.test(val),
     direccion:     val => val.length >= 3 && val.length <= 100,
     codigo_postal: val => /^\d{4,10}$/.test(val)
   };
