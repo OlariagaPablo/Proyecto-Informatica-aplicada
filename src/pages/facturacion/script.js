@@ -876,7 +876,7 @@ function construirSeccionPagos(detalle) {
         <div class="subformulario-grid subformulario-grid--pago">
           <div class="campo campo--fecha">
             <label for="pago-fecha">Fecha</label>
-            <input type="date" id="pago-fecha" value="${hoyISO()}">
+            <input type="date" id="pago-fecha" value="${hoyISO()}" min="${hoyISO()}" max="${hoyISO()}" readonly aria-readonly="true" title="La fecha del pago es la de hoy">
           </div>
           <div class="campo campo--metodo">
             <label for="pago-metodo">Método de pago</label>
@@ -892,6 +892,16 @@ function construirSeccionPagos(detalle) {
       </form>`}
     </section>
   `;
+}
+
+// La fecha del pago es la del día: no se puede editar ni elegir otra.
+function aplicarFechaPagoHoy(fechaInput = document.getElementById("pago-fecha")) {
+  if (!fechaInput) return;
+  const hoy = hoyISO();
+  fechaInput.value = hoy;
+  fechaInput.min = hoy;
+  fechaInput.max = hoy;
+  fechaInput.readOnly = true;
 }
 
 function renderDetalleFactura(detalle) {
@@ -915,6 +925,12 @@ function renderDetalleFactura(detalle) {
     e.preventDefault();
     agregarPagoDetalle();
   });
+
+  // La fecha del pago siempre es la de hoy y no se puede modificar.
+  const fechaPagoInput = document.getElementById("pago-fecha");
+  aplicarFechaPagoHoy(fechaPagoInput);
+  fechaPagoInput?.addEventListener("focus", () => aplicarFechaPagoHoy(fechaPagoInput));
+  fechaPagoInput?.addEventListener("change", () => aplicarFechaPagoHoy(fechaPagoInput));
 
   contenidoDetalle.querySelectorAll(".btn-eliminar-item").forEach((btn) => {
     btn.addEventListener("click", () => eliminarItemDetalle(btn.dataset.id));
@@ -1128,6 +1144,7 @@ async function agregarPagoDetalle() {
   if (errorElem) errorElem.hidden = true;
   mostrarErrorDetalle("");
 
+  aplicarFechaPagoHoy(fechaInput);
   const fecha = (fechaInput?.value || "").trim();
   const metodo = (metodoInput?.value || "").trim();
   const montoTexto = (montoInput?.value || "").trim();
@@ -1135,6 +1152,11 @@ async function agregarPagoDetalle() {
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
     mostrarError("Seleccioná una fecha válida para el pago.");
+    fechaInput?.focus();
+    return;
+  }
+  if (fecha !== hoyISO()) {
+    mostrarError(`La fecha del pago debe ser la de hoy (${formatearFecha(hoyISO())}).`);
     fechaInput?.focus();
     return;
   }
