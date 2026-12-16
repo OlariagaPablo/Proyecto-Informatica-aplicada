@@ -94,8 +94,345 @@ export async function initDatabase(electronApp = app) {
   await migrarIndiceProductoActivo(db);
   await migrarProveedorActivo(db);
   await migrarFacturacionEnBorrador(db);
+  await seedDatosIniciales(db);
 
   return db;
+}
+
+// Carga datos de ejemplo coherentes con el sistema solo cuando la base está
+// totalmente vacía. Si ya existe cualquier registro, no hace nada. Así se
+// puede llamar en cada inicio sin duplicar ni pisar datos reales.
+async function seedDatosIniciales(database) {
+  const tablas = [
+    'Usuarios',
+    'Empleado',
+    'Especialidad',
+    'Empleado_Especialidad',
+    'Cliente',
+    'Proveedor',
+    'TipoProducto',
+    'Producto',
+    'Proyecto',
+    'Empleado_Proyecto',
+    'Producto_Proyecto',
+    'Facturacion',
+    'ItemFactura',
+    'RegistroPagos',
+    'Simulacion'
+  ];
+
+  for (const tabla of tablas) {
+    const fila = await dbGet(database, `SELECT 1 AS existe FROM ${tabla} LIMIT 1`);
+    if (fila) return;
+  }
+
+  const [hashAdmin, hashEmpleado] = await Promise.all([
+    bcrypt.hash('admin1234', SALT_ROUNDS),
+    bcrypt.hash('empleado123', SALT_ROUNDS)
+  ]);
+
+  await dbRun(database, 'BEGIN TRANSACTION');
+
+  try {
+    const insertar = async (sql, params = []) => (await dbRun(database, sql, params)).lastID;
+
+    // Único administrador (credenciales de backend/db/crear_admin.js)
+    await insertar(
+      `INSERT INTO Usuarios (email, password_hash, rol, activo)
+       VALUES (?, ?, ?, 1)`,
+      ['admin@paneles.com', hashAdmin, 'administrador']
+    );
+
+    // Especialidades
+    const idEspSolar = await insertar(
+      'INSERT INTO Especialidad (titulo) VALUES (?)',
+      ['Energía Solar Fotovoltaica']
+    );
+    const idEspElectrica = await insertar(
+      'INSERT INTO Especialidad (titulo) VALUES (?)',
+      ['Instalaciones Eléctricas']
+    );
+    const idEspEficiencia = await insertar(
+      'INSERT INTO Especialidad (titulo) VALUES (?)',
+      ['Eficiencia Energética']
+    );
+    const idEspSeguridad = await insertar(
+      'INSERT INTO Especialidad (titulo) VALUES (?)',
+      ['Seguridad e Higiene']
+    );
+
+    // Empleados (usuarios con rol empleado y su ficha)
+    const crearEmpleado = async (email, nombre, apellido, direccion, codigo_postal, especialidades) => {
+      const idUsuario = await insertar(
+        `INSERT INTO Usuarios (email, password_hash, rol, activo)
+         VALUES (?, ?, ?, 1)`,
+        [email, hashEmpleado, 'empleado']
+      );
+      const idEmpleado = await insertar(
+        `INSERT INTO Empleado (id_usuario, nombre, apellido, direccion, codigo_postal)
+         VALUES (?, ?, ?, ?, ?)`,
+        [idUsuario, nombre, apellido, direccion, codigo_postal]
+      );
+      for (const idEspecialidad of especialidades) {
+        await insertar(
+          'INSERT INTO Empleado_Especialidad (id_empleado, id_especialidad) VALUES (?, ?)',
+          [idEmpleado, idEspecialidad]
+        );
+      }
+      return idEmpleado;
+    };
+
+    const idEmpLucas = await crearEmpleado(
+      'lucas.fernandez@paneles.com',
+      'Lucas',
+      'Fernández',
+      'Av. San Martín 1450',
+      '5500',
+      [idEspSolar, idEspElectrica]
+    );
+    const idEmpSofia = await crearEmpleado(
+      'sofia.ramirez@paneles.com',
+      'Sofía',
+      'Ramírez',
+      'Godoy Cruz 320',
+      '5501',
+      [idEspSolar, idEspEficiencia]
+    );
+    const idEmpMartin = await crearEmpleado(
+      'martin.herrera@paneles.com',
+      'Martín',
+      'Herrera',
+      'Mitre 780',
+      '5515',
+      [idEspElectrica, idEspSeguridad]
+    );
+
+    // Clientes
+    const idCliLaura = await insertar(
+      `INSERT INTO Cliente (nombre, apellido, documento, email, telefono, direccion, codigo_postal)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      ['Laura', 'Benítez', '32456789', 'laura.benitez@gmail.com', '2614567890', 'San Martín 1145', '5500']
+    );
+    const idCliRoberto = await insertar(
+      `INSERT INTO Cliente (nombre, apellido, documento, email, telefono, direccion, codigo_postal)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      ['Roberto', 'Giménez', '28765432', 'roberto.gimenez@hotmail.com', '2615551234', 'Av. San Martín 820', '5500']
+    );
+    const idCliValeria = await insertar(
+      `INSERT INTO Cliente (nombre, apellido, documento, email, telefono, direccion, codigo_postal)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      ['Valeria', 'Sosa', '35678123', 'valeria.sosa@gmail.com', '2616667890', 'Godoy Cruz 245', '5501']
+    );
+    const idCliDiego = await insertar(
+      `INSERT INTO Cliente (nombre, apellido, documento, email, telefono, direccion, codigo_postal)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      ['Diego', 'Marín', '30123456', 'diego.marin@yahoo.com', '2634567890', 'Mitre 530', '5515']
+    );
+    const idCliCarolina = await insertar(
+      `INSERT INTO Cliente (nombre, apellido, documento, email, telefono, direccion, codigo_postal)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      ['Carolina', 'Ortiz', '34112233', 'carolina.ortiz@gmail.com', '2617778901', 'Alsina 120', '5501']
+    );
+
+    // Proveedores
+    const idProvSolar = await insertar(
+      `INSERT INTO Proveedor (nombre, email, telefono, direccion, codigo_postal)
+       VALUES (?, ?, ?, ?, ?)`,
+      ['Solar Argentina S.A.', 'ventas@solarargentina.com', '1145678900', 'Av. Belgrano 1240', '1093']
+    );
+    const idProvInversores = await insertar(
+      `INSERT INTO Proveedor (nombre, email, telefono, direccion, codigo_postal)
+       VALUES (?, ?, ?, ?, ?)`,
+      ['Inversores del Oeste S.R.L.', 'comercial@inversoresdeloeste.com', '2614445566', 'Belgrano 560', '5500']
+    );
+    const idProvEstructuras = await insertar(
+      `INSERT INTO Proveedor (nombre, email, telefono, direccion, codigo_postal)
+       VALUES (?, ?, ?, ?, ?)`,
+      ['Estructuras Metálicas Cuyo', 'presupuestos@estructurascuyo.com', '2614556677', 'Acceso Sur 2150', '5515']
+    );
+
+    // Tipos de producto (id_tipo = 1 debe ser Panel para las simulaciones)
+    await dbRun(
+      database,
+      `INSERT INTO TipoProducto (id_tipo, nombre) VALUES
+       (1, 'Panel'),
+       (2, 'Inversor'),
+       (3, 'Estructura'),
+       (4, 'Batería')`
+    );
+
+    // Productos: el stock es el disponible actual, ya descontado lo asignado
+    // a los proyectos de ejemplo.
+    const idProdPanel550 = await insertar(
+      `INSERT INTO Producto (nombre, precio, stock, umbral_minimo, id_proveedor, id_tipo, potencia_w)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      ['Panel monocristalino 550 W', 285000, 58, 10, idProvSolar, 1, 550]
+    );
+    const idProdPanel600 = await insertar(
+      `INSERT INTO Producto (nombre, precio, stock, umbral_minimo, id_proveedor, id_tipo, potencia_w)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      ['Panel monocristalino 600 W', 320000, 25, 8, idProvSolar, 1, 600]
+    );
+    const idProdInvHibrido = await insertar(
+      `INSERT INTO Producto (nombre, precio, stock, umbral_minimo, id_proveedor, id_tipo, potencia_w)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      ['Inversor híbrido 5 kW', 1250000, 10, 3, idProvInversores, 2, 5000]
+    );
+    const idProdInvString = await insertar(
+      `INSERT INTO Producto (nombre, precio, stock, umbral_minimo, id_proveedor, id_tipo, potencia_w)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      ['Inversor string 10 kW', 2100000, 5, 2, idProvInversores, 2, 10000]
+    );
+    const idProdEstructCoplanar = await insertar(
+      `INSERT INTO Producto (nombre, precio, stock, umbral_minimo, id_proveedor, id_tipo, potencia_w)
+       VALUES (?, ?, ?, ?, ?, ?, NULL)`,
+      ['Estructura de montaje coplanar', 145000, 29, 5, idProvEstructuras, 3]
+    );
+    const idProdEstructInclinada = await insertar(
+      `INSERT INTO Producto (nombre, precio, stock, umbral_minimo, id_proveedor, id_tipo, potencia_w)
+       VALUES (?, ?, ?, ?, ?, ?, NULL)`,
+      ['Estructura para techo inclinado', 168000, 17, 4, idProvEstructuras, 3]
+    );
+    const idProdBateria5 = await insertar(
+      `INSERT INTO Producto (nombre, precio, stock, umbral_minimo, id_proveedor, id_tipo, potencia_w)
+       VALUES (?, ?, ?, ?, ?, ?, NULL)`,
+      ['Batería de litio 5.12 kWh', 1850000, 6, 2, idProvInversores, 4]
+    );
+    const idProdBateria10 = await insertar(
+      `INSERT INTO Producto (nombre, precio, stock, umbral_minimo, id_proveedor, id_tipo, potencia_w)
+       VALUES (?, ?, ?, ?, ?, ?, NULL)`,
+      ['Batería de litio 10.24 kWh', 3400000, 4, 1, idProvInversores, 4]
+    );
+
+    // Proyectos
+    const idProy1 = await insertar(
+      `INSERT INTO Proyecto (tipo, costo, duracion, fecha, direccion, codigo, id_cliente, activo)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
+      ['Instalación solar residencial', 5900000, 15, '2026-11-10', 'San Martín 1145, Mendoza', 'PRO-SOL-001', idCliLaura]
+    );
+    const idProy2 = await insertar(
+      `INSERT INTO Proyecto (tipo, costo, duracion, fecha, direccion, codigo, id_cliente, activo)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
+      ['Instalación solar comercial', 9700000, 30, '2026-11-25', 'Av. San Martín 820, Mendoza', 'PRO-SOL-002', idCliRoberto]
+    );
+    const idProy3 = await insertar(
+      `INSERT INTO Proyecto (tipo, costo, duracion, fecha, direccion, codigo, id_cliente, activo)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
+      ['Ampliación fotovoltaica con baterías', 9750000, 20, '2026-12-02', 'Godoy Cruz 245, Mendoza', 'PRO-SOL-003', idCliValeria]
+    );
+    const idProy4 = await insertar(
+      `INSERT INTO Proyecto (tipo, costo, duracion, fecha, direccion, codigo, id_cliente, activo)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
+      ['Auditoría y eficiencia energética', 1200000, 10, '2026-12-10', 'Mitre 530, Maipú', 'PRO-EFI-004', idCliDiego]
+    );
+
+    const asignarEmpleado = (idProyecto, idEmpleado) => insertar(
+      'INSERT INTO Empleado_Proyecto (id_proyecto, id_empleado) VALUES (?, ?)',
+      [idProyecto, idEmpleado]
+    );
+    await asignarEmpleado(idProy1, idEmpLucas);
+    await asignarEmpleado(idProy1, idEmpSofia);
+    await asignarEmpleado(idProy2, idEmpLucas);
+    await asignarEmpleado(idProy2, idEmpMartin);
+    await asignarEmpleado(idProy3, idEmpSofia);
+    await asignarEmpleado(idProy3, idEmpMartin);
+    await asignarEmpleado(idProy4, idEmpSofia);
+
+    const asignarProducto = (idProyecto, idProducto, cantidad) => insertar(
+      'INSERT INTO Producto_Proyecto (id_proyecto, id_producto, cantidad) VALUES (?, ?, ?)',
+      [idProyecto, idProducto, cantidad]
+    );
+    await asignarProducto(idProy1, idProdPanel550, 12);
+    await asignarProducto(idProy1, idProdInvHibrido, 1);
+    await asignarProducto(idProy1, idProdEstructCoplanar, 1);
+    await asignarProducto(idProy2, idProdPanel600, 20);
+    await asignarProducto(idProy2, idProdInvString, 1);
+    await asignarProducto(idProy2, idProdEstructInclinada, 1);
+    await asignarProducto(idProy3, idProdPanel550, 10);
+    await asignarProducto(idProy3, idProdInvHibrido, 1);
+    await asignarProducto(idProy3, idProdBateria5, 2);
+
+    // Factura 1: parcialmente cobrada (total 5.900.000, pagado 4.500.000)
+    const idFact1 = await insertar(
+      `INSERT INTO Facturacion (id_proyecto, fecha, en_borrador)
+       VALUES (?, ?, 0)`,
+      [idProy1, '2026-11-15']
+    );
+    const itemFact1 = (descripcion, idProducto, cantidad, precioUnitario) => insertar(
+      `INSERT INTO ItemFactura (id_facturacion, descripcion, id_producto, cantidad, precio_unitario)
+       VALUES (?, ?, ?, ?, ?)`,
+      [idFact1, descripcion, idProducto, cantidad, precioUnitario]
+    );
+    await itemFact1('Panel monocristalino 550 W', idProdPanel550, 12, 285000);
+    await itemFact1('Inversor híbrido 5 kW', idProdInvHibrido, 1, 1250000);
+    await itemFact1('Estructura de montaje coplanar', idProdEstructCoplanar, 1, 145000);
+    await itemFact1('Mano de obra e instalación', null, 1, 700000);
+    await itemFact1('Tablero y protecciones eléctricas', null, 1, 385000);
+
+    await insertar(
+      `INSERT INTO RegistroPagos (fecha, metodo_pago, monto_pago, estado, id_facturacion)
+       VALUES (?, ?, ?, ?, ?)`,
+      ['2026-11-20', 'Transferencia', 3000000, 'confirmado', idFact1]
+    );
+    await insertar(
+      `INSERT INTO RegistroPagos (fecha, metodo_pago, monto_pago, estado, id_facturacion)
+       VALUES (?, ?, ?, ?, ?)`,
+      ['2026-12-05', 'Efectivo', 1500000, 'confirmado', idFact1]
+    );
+
+    // Factura 2: pagada por completo (total 9.700.000)
+    const idFact2 = await insertar(
+      `INSERT INTO Facturacion (id_proyecto, fecha, en_borrador)
+       VALUES (?, ?, 0)`,
+      [idProy2, '2026-12-01']
+    );
+    const itemFact2 = (descripcion, idProducto, cantidad, precioUnitario) => insertar(
+      `INSERT INTO ItemFactura (id_facturacion, descripcion, id_producto, cantidad, precio_unitario)
+       VALUES (?, ?, ?, ?, ?)`,
+      [idFact2, descripcion, idProducto, cantidad, precioUnitario]
+    );
+    await itemFact2('Panel monocristalino 600 W', idProdPanel600, 20, 320000);
+    await itemFact2('Inversor string 10 kW', idProdInvString, 1, 2100000);
+    await itemFact2('Estructura para techo inclinado', idProdEstructInclinada, 1, 168000);
+    await itemFact2('Mano de obra e instalación', null, 1, 1032000);
+
+    await insertar(
+      `INSERT INTO RegistroPagos (fecha, metodo_pago, monto_pago, estado, id_facturacion)
+       VALUES (?, ?, ?, ?, ?)`,
+      ['2026-12-10', 'Transferencia', 9700000, 'confirmado', idFact2]
+    );
+
+    // Simulación sobre el proyecto residencial (12 paneles de 550 W)
+    const simulacionCantidad = 12;
+    const simulacionPotencia = 550;
+    const simulacionHorasSol = 5.5;
+    const simulacionConsumo = 1200;
+    const simulacionTarifa = 120;
+    const produccionMensual = (simulacionCantidad * simulacionPotencia * simulacionHorasSol * 30) / 1000;
+    const ahorroEstimado = Math.min(produccionMensual, simulacionConsumo) * simulacionTarifa;
+    await insertar(
+      `INSERT INTO Simulacion
+       (id_proyecto, cantidad_paneles, potencia_panel_w, horas_sol_dia,
+        consumo_previo_kwh, tarifa_kwh, produccion_mensual_kwh, ahorro_estimado)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        idProy1,
+        simulacionCantidad,
+        simulacionPotencia,
+        simulacionHorasSol,
+        simulacionConsumo,
+        simulacionTarifa,
+        produccionMensual,
+        ahorroEstimado
+      ]
+    );
+
+    await dbRun(database, 'COMMIT');
+    console.log('Datos iniciales de ejemplo cargados.');
+  } catch (error) {
+    await dbRun(database, 'ROLLBACK').catch(() => {});
+    throw error;
+  }
 }
 
 // Migración idempotente: agrega Cliente.activo a bases creadas antes de
