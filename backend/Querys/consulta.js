@@ -1500,6 +1500,14 @@ const redondear2 = (valor) => Math.round((Number(valor) || 0) * 100) / 100;
 
 const FECHA_ISO_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
+// Fecha local en formato YYYY-MM-DD, igual que la calcula la interfaz.
+const fechaLocalISO = (fecha = new Date()) => {
+  const anio = fecha.getFullYear();
+  const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+  const dia = String(fecha.getDate()).padStart(2, '0');
+  return `${anio}-${mes}-${dia}`;
+};
+
 const METODOS_PAGO = [
   'Efectivo',
   'Transferencia',
@@ -1902,6 +1910,12 @@ export const agregarPago = async (id_facturacion, pago) => {
   const fecha = String(pago?.fecha ?? '').trim();
   if (!FECHA_ISO_REGEX.test(fecha)) {
     throw new Error('Seleccioná una fecha válida para el pago.');
+  }
+
+  const hoy = fechaLocalISO();
+  if (fecha !== hoy) {
+    const [anio, mes, dia] = hoy.split('-');
+    throw new Error(`La fecha del pago debe ser la de hoy (${dia}/${mes}/${anio}).`);
   }
 
   const metodoIngresado = String(pago?.metodo_pago ?? '').trim();

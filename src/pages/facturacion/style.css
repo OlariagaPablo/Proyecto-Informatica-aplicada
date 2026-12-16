@@ -813,13 +813,15 @@ body.body-formulario .facturacion-container {
   box-shadow: 0 0 0 3px rgba(123, 31, 162, 0.12);
 }
 
-.form-cliente input[readonly] {
+.form-cliente input[readonly],
+.subformulario input[readonly] {
   background: #f4f0f8;
   color: #5c5268;
   cursor: default;
 }
 
-.form-cliente input[readonly]:focus {
+.form-cliente input[readonly]:focus,
+.subformulario input[readonly]:focus {
   border-color: var(--ft-borde-fuerte);
   box-shadow: none;
 }
