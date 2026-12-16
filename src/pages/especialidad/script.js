@@ -72,7 +72,6 @@ function crearTablaEspecialidades(especialidades) {
     <thead>
       <tr>
         <th scope="col">Especialidad</th>
-        <th scope="col" class="col-matricula">Matrícula</th>
         <th scope="col" class="col-acciones">Acciones</th>
       </tr>
     </thead>
@@ -81,7 +80,6 @@ function crearTablaEspecialidades(especialidades) {
   const cuerpo = document.createElement('tbody');
 
   especialidades.forEach((esp) => {
-    const matricula = String(esp.matricula ?? '').trim();
     const fila = document.createElement('tr');
     fila.className = 'fila-especialidad';
     fila.id = `especialidad-${esp.id_especialidad}`;
@@ -89,13 +87,6 @@ function crearTablaEspecialidades(especialidades) {
     fila.innerHTML = `
       <td class="celda-titulo" data-label="Especialidad">
         <span class="especialidad-titulo">${escaparHtmlEspecialidad(esp.titulo)}</span>
-      </td>
-      <td class="celda-matricula" data-label="Matrícula">
-        ${
-          matricula
-            ? `<span class="chip chip-matricula">${escaparHtmlEspecialidad(matricula)}</span>`
-            : '<span class="matricula-vacia">Sin matrícula</span>'
-        }
       </td>
       <td class="celda-acciones" data-label="Acciones">
         <button
@@ -149,11 +140,10 @@ async function cargarEspecialidades() {
 }
 
 // ---------- Validación del alta ----------
-const CAMPOS_ESPECIALIDAD = ['titulo', 'matricula'];
+const CAMPOS_ESPECIALIDAD = ['titulo'];
 
 const REGLAS_ESPECIALIDAD = {
-  titulo: valor => valor.length >= 2 && valor.length <= 80,
-  matricula: valor => valor.length <= 40
+  titulo: valor => valor.length >= 2 && valor.length <= 80
 };
 
 function setErrorEspecialidad(id, mensaje) {
@@ -185,15 +175,6 @@ function setValidEspecialidad(id) {
   if (err) err.classList.remove('visible');
 }
 
-function setNeutralEspecialidad(id) {
-  const input = document.getElementById(id);
-  const err = document.getElementById(`err-${id}`);
-  if (!input) return;
-
-  input.classList.remove('error', 'valid');
-  if (err) err.classList.remove('visible');
-}
-
 function validarCampoEspecialidad(id) {
   const input = document.getElementById(id);
   if (!input) return true;
@@ -207,17 +188,6 @@ function validarCampoEspecialidad(id) {
     }
     if (!REGLAS_ESPECIALIDAD.titulo(valor)) {
       setErrorEspecialidad(id, 'El título debe tener entre 2 y 80 caracteres.');
-      return false;
-    }
-  }
-
-  if (id === 'matricula') {
-    if (!valor) {
-      setNeutralEspecialidad(id);
-      return true;
-    }
-    if (!REGLAS_ESPECIALIDAD.matricula(valor)) {
-      setErrorEspecialidad(id, 'La matrícula no puede superar los 40 caracteres.');
       return false;
     }
   }
@@ -279,12 +249,10 @@ formAgregar?.addEventListener('submit', async (e) => {
   }
 
   const titulo = document.getElementById('titulo').value.trim();
-  const matricula = document.getElementById('matricula').value.trim();
 
   try {
     await window.especialidadesAPI.addEspecialidad({
-      titulo,
-      matricula: matricula || null
+      titulo
     });
 
     formAgregar.reset();
