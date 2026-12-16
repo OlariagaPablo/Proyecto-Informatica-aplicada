@@ -6,17 +6,41 @@
   <title>Usuarios</title>
   <link rel="stylesheet" href="./style.css">
 </head>
-<body>
+<body class="body-listado">
   <div class="usuarios-container">
     <header class="usuarios-header">
-      <button id="home" class="btn-volver">←</button>
-      <h1>Usuarios</h1>
-      <button id="btn-add-usuario" class="btn-agregar">+ Agregar</button>
+      <div class="header-titulo">
+        <button id="home" class="btn-volver" type="button" aria-label="Volver al inicio" title="Volver al inicio">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5"></path>
+            <path d="m12 19-7-7 7-7"></path>
+          </svg>
+        </button>
+        <div class="header-texto">
+          <h1>Usuarios</h1>
+          <p class="subtitulo">Accesos y roles del personal</p>
+        </div>
+      </div>
+
+      <button id="btn-add-usuario" class="btn-agregar" type="button">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+          <path d="M12 5v14"></path>
+          <path d="M5 12h14"></path>
+        </svg>
+        Agregar
+      </button>
     </header>
 
-    <div id="error-msg" class="error-notification"></div>
+    <div id="error-msg" class="error-notification" role="alert"></div>
 
-    <p class="contador">Total de usuarios: <span id="usuarios-count">0</span></p>
+    <section class="listado-resumen" aria-label="Resumen de usuarios">
+      <div class="chips-resumen">
+        <span class="chip chip-total">
+          <span class="chip-dot" aria-hidden="true"></span>
+          <span id="usuarios-count">0</span> <span id="etiqueta-total">usuarios</span>
+        </span>
+      </div>
+    </section>
 
     <main id="contenedor" class="usuarios-lista">
       <!-- script.js llena esto con cargarUsuarios() -->

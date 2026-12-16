@@ -41,6 +41,9 @@
     window.location.href = 'usuarios.html';
   });
 
+  // Flecha de la cabecera del alta -> vuelve al listado de origen
+  document.getElementById('volver-usuarios')?.addEventListener('click', volverAlOrigen);
+
   document.getElementById('btn-cancelar')?.addEventListener('click', volverAlOrigen);
 
   document.getElementById('btn-cancelar-eliminar')?.addEventListener('click', () => {
@@ -52,7 +55,7 @@
     const errorDiv = document.getElementById('error-msg');
     if (errorDiv) {
       errorDiv.textContent = mensaje;
-      errorDiv.style.display = 'flex';
+      errorDiv.classList.add('visible');
       errorDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } else {
       alert(mensaje);
@@ -190,6 +193,112 @@
   }
 
   // ---------- Listado ----------
+  function escaparHtmlUsuario(valor) {
+    return String(valor ?? '')
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#39;');
+  }
+
+  function etiquetaRolUsuario(rol) {
+    if (rol === 'administrador') return 'Administrador';
+    if (rol === 'empleado') return 'Empleado';
+    return String(rol || '-');
+  }
+
+  const ICONO_VACIO_USUARIOS = `<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+    <circle cx="9" cy="7" r="4"></circle>
+    <path d="M19 8v6"></path>
+    <path d="M22 11h-6"></path>
+  </svg>`;
+
+  function crearCajaVaciaUsuarios() {
+    const caja = document.createElement('div');
+    caja.className = 'estado-vacio';
+
+    const icono = document.createElement('span');
+    icono.className = 'estado-vacio-icono';
+    icono.innerHTML = ICONO_VACIO_USUARIOS;
+
+    const titulo = document.createElement('h2');
+    titulo.textContent = 'Todavía no hay usuarios';
+
+    const texto = document.createElement('p');
+    texto.textContent = 'Creá el primer usuario para habilitar el acceso al sistema.';
+
+    const boton = document.createElement('button');
+    boton.type = 'button';
+    boton.className = 'btn-secundario';
+    boton.textContent = 'Agregar usuario';
+    boton.addEventListener('click', () => {
+      window.location.href = 'agregarUsuario.html';
+    });
+
+    caja.append(icono, titulo, texto, boton);
+    return caja;
+  }
+
+  function crearTablaUsuarios(usuarios) {
+    const tabla = document.createElement('table');
+    tabla.className = 'tabla-usuarios';
+    tabla.innerHTML = `
+      <caption class="sr-only">Listado de usuarios</caption>
+      <thead>
+        <tr>
+          <th scope="col">Email</th>
+          <th scope="col" class="col-rol">Rol</th>
+          <th scope="col" class="col-estado">Estado</th>
+          <th scope="col" class="col-acciones">Acciones</th>
+        </tr>
+      </thead>
+    `;
+
+    const cuerpo = document.createElement('tbody');
+
+    usuarios.forEach((usuario) => {
+      const activo = Boolean(usuario.activo);
+      const rol = String(usuario.rol || '');
+      const fila = document.createElement('tr');
+      fila.className = 'fila-usuario';
+      fila.id = `usuario-${usuario.id_usuario}`;
+
+      fila.innerHTML = `
+        <td class="celda-email" data-label="Email">
+          <span class="usuario-email">${escaparHtmlUsuario(usuario.email)}</span>
+        </td>
+        <td class="celda-rol" data-label="Rol">
+          <span class="chip chip-rol ${rol === 'administrador' ? 'chip-rol--admin' : 'chip-rol--empleado'}">
+            ${escaparHtmlUsuario(etiquetaRolUsuario(rol))}
+          </span>
+        </td>
+        <td class="celda-estado" data-label="Estado">
+          <span class="chip chip-estado ${activo ? 'chip-estado--activo' : 'chip-estado--inactivo'}">
+            ${activo ? 'Activo' : 'Desactivado'}
+          </span>
+        </td>
+        <td class="celda-acciones" data-label="Acciones">
+          <button
+            type="button"
+            class="btn-desactivar"
+            value="${escaparHtmlUsuario(usuario.id_usuario)}"
+            aria-label="Desactivar usuario ${escaparHtmlUsuario(usuario.email)}"
+            ${activo ? '' : 'disabled'}
+          >
+            Desactivar
+          </button>
+        </td>
+      `;
+
+      cuerpo.appendChild(fila);
+    });
+
+    tabla.appendChild(cuerpo);
+    return tabla;
+  }
+
   async function cargarUsuarios() {
     const contenedor = document.getElementById('contenedor');
     if (!contenedor) return;
@@ -203,40 +312,22 @@
       return;
     }
 
+    const lista = Array.isArray(usuarios) ? usuarios : [];
     const contador = document.getElementById('usuarios-count');
-    if (contador) contador.textContent = usuarios.length;
+    const etiqueta = document.getElementById('etiqueta-total');
+    if (contador) contador.textContent = lista.length;
+    if (etiqueta) etiqueta.textContent = lista.length === 1 ? 'usuario' : 'usuarios';
 
     contenedor.innerHTML = '';
 
-    let fila;
-    usuarios.forEach((usuario, index) => {
-      if (index % 2 === 0) {
-        fila = document.createElement('div');
-        fila.className = 'usuarios-fila';
-        contenedor.appendChild(fila);
-      }
+    if (lista.length === 0) {
+      contenedor.appendChild(crearCajaVaciaUsuarios());
+      return;
+    }
 
-      const card = document.createElement('div');
-      card.className = 'usuario-item';
-      card.id = usuario.id_usuario;
+    contenedor.appendChild(crearTablaUsuarios(lista));
 
-      card.innerHTML = `
-        <div class="usuario-info">
-          <h2 class="usuario-nombre">${usuario.email}</h2>
-          <p class="usuario-rol">${usuario.rol}</p>
-          ${usuario.activo ? '' : '<p class="usuario-inactivo">Desactivado</p>'}
-        </div>
-        <div class="usuario-actions">
-          <button class="btn-cancelar btn-desactivar" value="${usuario.id_usuario}" ${usuario.activo ? '' : 'disabled'}>
-            ${usuario.activo ? 'Desactivar' : 'Desactivado'}
-          </button>
-        </div>
-      `;
-
-      fila.appendChild(card);
-    });
-
-    document.querySelectorAll('.btn-desactivar').forEach((boton) => {
+    contenedor.querySelectorAll('.btn-desactivar').forEach((boton) => {
       boton.addEventListener('click', (e) => {
         const id = e.currentTarget.value;
         window.location.href = `eliminarUsuario.html?id=${id}`;
@@ -251,7 +342,7 @@
     if (altaEnCurso) return;
 
     const errorDiv = document.getElementById('error-msg');
-    if (errorDiv) errorDiv.style.display = 'none';
+    if (errorDiv) errorDiv.classList.remove('visible');
 
     const rol = document.getElementById('rol').value;
     const invalidoUsuario = validarCampos(CAMPOS_USUARIO, REGLAS_USUARIO);
@@ -342,8 +433,8 @@
       label.className = "checkbox-item";
 
       label.innerHTML = `
-        <input type="checkbox" value="${esp.id_especialidad}">
-        <span>${esp.titulo}</span>
+        <input type="checkbox" value="${escaparHtmlUsuario(esp.id_especialidad)}">
+        <span>${escaparHtmlUsuario(esp.titulo)}</span>
       `;
 
       contenedor.appendChild(label);
@@ -371,7 +462,7 @@
   rol.addEventListener("change", async () => {
 
     const errorDiv = document.getElementById('error-msg');
-    if (errorDiv) errorDiv.style.display = 'none';
+    if (errorDiv) errorDiv.classList.remove('visible');
 
     if (rol.value === "empleado") {
 

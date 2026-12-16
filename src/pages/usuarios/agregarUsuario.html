@@ -6,95 +6,92 @@
   <title>Agregar Usuario</title>
   <link rel="stylesheet" href="./style.css">
 </head>
-
-<body>
-
-<div class="usuarios-container">
-
-  <header class="usuarios-header">
-    <button id="home" class="btn-volver">←</button>
-    <h1>Agregar Usuario</h1>
-  </header>
-
-  <div id="error-msg" class="error-notification"></div>
-
-  <form id="form-agregar-usuario" class="form-usuario" novalidate>
-
-    <div class="campo">
-      <label for="email">Email</label>
-      <input type="email" id="email" maxlength="254" autocomplete="email" required>
-      <span class="error-msg" id="err-email">Ingresá un correo electrónico válido.</span>
-    </div>
-
-    <div class="campo">
-      <label for="password">Contraseña</label>
-      <input type="password" id="password" maxlength="64" autocomplete="new-password" required>
-      <span class="error-msg" id="err-password">La contraseña debe tener entre 6 y 64 caracteres.</span>
-    </div>
-
-    <div class="campo">
-      <label for="rol">Rol</label>
-      <select id="rol" required>
-        <option value="" selected disabled>Seleccioná un rol</option>
-        <option value="administrador">Administrador</option>
-        <option value="empleado">Empleado</option>
-      </select>
-      <span class="error-msg" id="err-rol">Seleccioná un rol.</span>
-    </div>
-
-    <!-- Datos del empleado -->
-    <div id="datos-empleado">
-
-      <div class="campo">
-        <label for="nombre">Nombre</label>
-        <input type="text" id="nombre" maxlength="50">
-        <span class="error-msg" id="err-nombre">Ingresá un nombre válido (mínimo 2 letras).</span>
+<body class="body-formulario">
+  <div class="usuarios-container">
+    <header class="usuarios-header">
+      <div class="header-titulo">
+        <button id="volver-usuarios" class="btn-volver" type="button" aria-label="Volver a usuarios" title="Volver a usuarios">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5"></path>
+            <path d="m12 19-7-7 7-7"></path>
+          </svg>
+        </button>
+        <div class="header-texto">
+          <h1>Agregar usuario</h1>
+          <p class="subtitulo">Creá el acceso y, si es empleado, completá sus datos</p>
+        </div>
       </div>
+    </header>
 
-      <div class="campo">
-        <label for="apellido">Apellido</label>
-        <input type="text" id="apellido" maxlength="50">
-        <span class="error-msg" id="err-apellido">Ingresá un apellido válido (mínimo 2 letras).</span>
-      </div>
+    <main>
+      <form id="form-agregar-usuario" class="form-usuario" novalidate>
+        <div id="error-msg" class="error-notification" role="alert"></div>
 
-      <div class="campo">
-        <label for="direccion">Dirección</label>
-        <input type="text" id="direccion" maxlength="100">
-        <span class="error-msg" id="err-direccion">Ingresá una dirección válida (mínimo 3 caracteres).</span>
-      </div>
+        <div class="campo">
+          <label for="email">Email</label>
+          <input type="email" id="email" maxlength="254" autocomplete="email" placeholder="nombre@ejemplo.com" required>
+          <span class="error-msg" id="err-email">Ingresá un correo electrónico válido.</span>
+        </div>
 
-      <div class="campo">
-        <label for="codigo_postal">Código Postal</label>
-        <input type="text" id="codigo_postal" maxlength="10" inputmode="numeric">
-        <span class="error-msg" id="err-codigo_postal">Ingresá un código postal válido (4 a 10 dígitos).</span>
-      </div>
+        <div class="campo">
+          <label for="password">Contraseña</label>
+          <input type="password" id="password" maxlength="64" autocomplete="new-password" placeholder="Entre 6 y 64 caracteres" required>
+          <span class="error-msg" id="err-password">La contraseña debe tener entre 6 y 64 caracteres.</span>
+        </div>
 
-      <div class="campo campo-completo">
-        <label>Especialidades</label>
+        <div class="campo">
+          <label for="rol">Rol</label>
+          <select id="rol" required>
+            <option value="" selected disabled>Seleccioná un rol</option>
+            <option value="administrador">Administrador</option>
+            <option value="empleado">Empleado</option>
+          </select>
+          <span class="error-msg" id="err-rol">Seleccioná un rol.</span>
+        </div>
 
-        <div id="especialidades-checkboxes" class="checkbox-lista">
-          <!-- El script carga los checkboxes -->
-        </div>  
+        <!-- Datos del empleado -->
+        <div id="datos-empleado">
+          <div class="campo">
+            <label for="nombre">Nombre</label>
+            <input type="text" id="nombre" maxlength="50" autocomplete="given-name" placeholder="Ej.: Ana">
+            <span class="error-msg" id="err-nombre">Ingresá un nombre válido (mínimo 2 letras).</span>
+          </div>
 
-      </div>
+          <div class="campo">
+            <label for="apellido">Apellido</label>
+            <input type="text" id="apellido" maxlength="50" autocomplete="family-name" placeholder="Ej.: Gómez">
+            <span class="error-msg" id="err-apellido">Ingresá un apellido válido (mínimo 2 letras).</span>
+          </div>
 
-    </div>
+          <div class="campo">
+            <label for="direccion">Dirección</label>
+            <input type="text" id="direccion" maxlength="100" autocomplete="street-address" placeholder="Calle y número">
+            <span class="error-msg" id="err-direccion">Ingresá una dirección válida (mínimo 3 caracteres).</span>
+          </div>
 
-    <div class="form-botones">
-      <button type="button" id="btn-cancelar" class="btn-cancelar">
-        Cancelar
-      </button>
+          <div class="campo">
+            <label for="codigo_postal">Código Postal</label>
+            <input type="text" id="codigo_postal" maxlength="10" inputmode="numeric" autocomplete="postal-code" placeholder="Ej.: 2000">
+            <span class="error-msg" id="err-codigo_postal">Ingresá un código postal válido (4 a 10 dígitos).</span>
+          </div>
 
-      <button type="submit" class="btn-guardar">
-        Guardar
-      </button>
-    </div>
+          <div class="campo campo-completo">
+            <span class="campo-etiqueta">Especialidades</span>
 
-  </form>
+            <div id="especialidades-checkboxes" class="checkbox-lista">
+              <!-- El script carga los checkboxes -->
+            </div>
+          </div>
+        </div>
 
-</div>
+        <div class="form-botones">
+          <button type="button" id="btn-cancelar" class="btn-cancelar">Cancelar</button>
+          <button type="submit" class="btn-guardar">Guardar</button>
+        </div>
+      </form>
+    </main>
+  </div>
 
-<script src="./script.js"></script>
-
+  <script src="./script.js"></script>
 </body>
 </html>

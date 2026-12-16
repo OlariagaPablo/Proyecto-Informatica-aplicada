@@ -2,32 +2,25 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Desactivar Usuario</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body class="body-eliminar">
+  <div class="eliminar-modal" role="dialog" aria-modal="true" aria-labelledby="titulo-desactivar-usuario">
+    <h2 id="titulo-desactivar-usuario">¿Desactivar este usuario?</h2>
+    <p class="eliminar-detalle">
+      El usuario quedará desactivado y no podrá iniciar sesión hasta ser reactivado.
+    </p>
 
-  <div class="eliminar-modal">
-
-    <div id="error-msg" class="error-notification"></div>
-
-    <h2>¿Desea desactivar este usuario?</h2>
+    <div id="error-msg" class="error-notification" role="alert"></div>
 
     <div class="eliminar-botones">
-
-      <button id="btn-cancelar-eliminar" class="btn-cancelar">
-        Cancelar
-      </button>
-
-      <button id="btn-confirmar-eliminar" class="btn-eliminar">
-        Desactivar
-      </button>
-
+      <button type="button" id="btn-cancelar-eliminar" class="btn-cancelar">Cancelar</button>
+      <button type="button" id="btn-confirmar-eliminar" class="btn-eliminar">Desactivar</button>
     </div>
-
   </div>
 
   <script src="./script.js"></script>
-
 </body>
 </html>
