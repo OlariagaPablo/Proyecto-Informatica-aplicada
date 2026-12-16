@@ -581,6 +581,18 @@ body.body-formulario .facturacion-container {
   white-space: nowrap;
 }
 
+.tabla-facturas td.celda-acciones {
+  white-space: normal;
+}
+
+.acciones-factura {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
 .btn-detalle,
 .btn-borrador-factura,
 .btn-restaurar-factura,
@@ -594,6 +606,7 @@ body.body-formulario .facturacion-container {
   font: inherit;
   font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
@@ -610,7 +623,6 @@ body.body-formulario .facturacion-container {
 }
 
 .btn-borrador-factura {
-  margin-left: 6px;
   border: 1px solid #f0dcc2;
   color: var(--ft-ambar);
 }
@@ -622,7 +634,6 @@ body.body-formulario .facturacion-container {
 }
 
 .btn-restaurar-factura {
-  margin-left: 6px;
   border: 1px solid #cfe7d6;
   color: var(--ft-verde);
 }
@@ -634,7 +645,6 @@ body.body-formulario .facturacion-container {
 }
 
 .btn-eliminar-definitiva {
-  margin-left: 6px;
   border: 1px solid #f0d7d9;
   color: var(--ft-peligro-oscuro);
 }
@@ -1709,6 +1719,10 @@ select:focus-visible {
     padding-top: 10px;
   }
 
+  .tabla-facturas td.celda-acciones .acciones-factura {
+    width: 100%;
+  }
+
   .tabla-facturas .celda-acciones .btn-detalle,
   .tabla-facturas .celda-acciones .btn-borrador-factura,
   .tabla-facturas .celda-acciones .btn-restaurar-factura,
@@ -1721,12 +1735,6 @@ select:focus-visible {
   .tabla-facturas .celda-acciones .btn-restaurar-factura span,
   .tabla-facturas .celda-acciones .btn-eliminar-definitiva span {
     display: inline;
-  }
-
-  .tabla-facturas td.celda-acciones .btn-borrador-factura,
-  .tabla-facturas td.celda-acciones .btn-restaurar-factura,
-  .tabla-facturas td.celda-acciones .btn-eliminar-definitiva {
-    margin-left: 6px;
   }
 
   .factura-numero {
