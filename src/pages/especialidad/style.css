@@ -133,7 +133,7 @@ body {
 
 .form-inline {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
   gap: 12px;
   margin-bottom: 18px;
@@ -155,11 +155,6 @@ body {
   line-height: 1.3;
   font-weight: 600;
   color: #453c53;
-}
-
-.opcional {
-  color: var(--es-texto-tenue);
-  font-weight: 500;
 }
 
 .form-inline input {
@@ -342,20 +337,6 @@ body {
   font-weight: 600;
   color: var(--es-texto);
   overflow-wrap: anywhere;
-}
-
-.chip-matricula {
-  display: inline-block;
-  max-width: 100%;
-  background: #f3e9fb;
-  color: #4a148c;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.matricula-vacia {
-  color: var(--es-texto-tenue);
-  font-size: 13px;
 }
 
 .tabla-especialidades td.celda-acciones {
