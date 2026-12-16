@@ -348,7 +348,7 @@ function getDbOrThrow() {
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
 const ROLES_VALIDOS = ["administrador", "empleado"];
-const REGEX_NOMBRE = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ'\- ]{2,50}$/;
+const REGEX_NOMBRE = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ'\- ]{1,50}$/;
 
 function normalizarEmail(email) {
   return String(email || "").trim().toLowerCase();
@@ -384,10 +384,10 @@ function validarDatosEmpleado(datos) {
   const codigo_postal = String(datos.codigo_postal || "").trim();
 
   if (!REGEX_NOMBRE.test(nombre)) {
-    throw new Error("Ingresá un nombre válido (mínimo 2 letras).");
+    throw new Error("Ingresá un nombre válido (1 a 50 letras).");
   }
   if (!REGEX_NOMBRE.test(apellido)) {
-    throw new Error("Ingresá un apellido válido (mínimo 2 letras).");
+    throw new Error("Ingresá un apellido válido (1 a 50 letras).");
   }
   if (direccion.length < 3 || direccion.length > 100) {
     throw new Error("Ingresá una dirección válida (mínimo 3 caracteres).");
