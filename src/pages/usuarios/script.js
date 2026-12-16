@@ -76,7 +76,7 @@
     nombre:        val => /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ'\- ]{1,50}$/.test(val),
     apellido:      val => /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ'\- ]{1,50}$/.test(val),
     direccion:     val => val.length >= 3 && val.length <= 100,
-    codigo_postal: val => /^\d{4,10}$/.test(val)
+    codigo_postal: val => /^[A-Za-z0-9]{4,10}$/.test(val)
   };
 
   function setError(id, mensaje) {

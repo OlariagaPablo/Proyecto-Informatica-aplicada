@@ -392,8 +392,8 @@ function validarDatosEmpleado(datos) {
   if (direccion.length < 3 || direccion.length > 100) {
     throw new Error("Ingresá una dirección válida (mínimo 3 caracteres).");
   }
-  if (!/^\d{4,10}$/.test(codigo_postal)) {
-    throw new Error("Ingresá un código postal válido (4 a 10 dígitos).");
+  if (!/^[A-Za-z0-9]{4,10}$/.test(codigo_postal)) {
+    throw new Error("Ingresá un código postal válido (4 a 10 letras o números).");
   }
 
   return { nombre, apellido, direccion, codigo_postal };
@@ -2178,4 +2178,3 @@ export const eliminarSimulacion = (id) => {
     });
   });
 };
- 

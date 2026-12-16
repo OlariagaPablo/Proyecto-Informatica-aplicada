@@ -104,7 +104,7 @@ const REGLAS = {
   direccion:      val => val.length >= 3 && val.length <= 100,
   telefono:       val => /^\+?\d{7,15}$/.test(val),
   email:          val => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
-  codigo_postal:  val => /^\d{4,10}$/.test(val)
+  codigo_postal:  val => /^[A-Za-z0-9]{4,10}$/.test(val)
 };
 
 // Etiquetas legibles para los mensajes de duplicado

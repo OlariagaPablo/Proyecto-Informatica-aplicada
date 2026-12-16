@@ -88,7 +88,18 @@ import {
 
 import { setCurrentUser, getCurrentUser, clearCurrentUser, requireRole, withAudit } from '../backend/db/session.js';
 
-import { BrowserWindow, app, ipcMain } from 'electron';
+// Permisos: el rol 'empleado' puede operar Clientes, Inventario, Proyectos,
+// Proveedores, Facturación y Simulación (igual que el administrador).
+// Usuarios, Empleados, Especialidades y Auditoría siguen siendo solo del administrador.
+const requireStaff = (handler) => async (event, ...args) => {
+    const usuario = getCurrentUser();
+    if (usuario?.rol === 'empleado') {
+        return await handler(event, ...args);
+    }
+    return await requireRole('administrador')(handler)(event, ...args);
+};
+
+import { BrowserWindow, Menu, app, ipcMain } from 'electron';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -99,11 +110,13 @@ function createWindow() {
     const win = new BrowserWindow({
         width: 800,
         height: 600,
+        autoHideMenuBar: true,
         webPreferences: {
             preload: path.join(__dirname, 'preload.js')
         }
     });
 
+    win.removeMenu();
     win.loadFile('./src/pages/usuarios/login.html');
 }
 
@@ -179,7 +192,7 @@ ipcMain.handle("delete-usuario", requireRole('administrador')(withAudit('Usuario
 )));
 
 // ======================================================
-// CLIENTES (lectura: admin y empleado / escritura: solo admin)
+// CLIENTES (administrador y empleado: lectura y escritura)
 // ======================================================
 
 ipcMain.handle("get-clientes", async () => {
@@ -190,72 +203,72 @@ ipcMain.handle("get-clientes-by-id", async (event, id) => {
     return await getClienteById(id);
 });
 
-ipcMain.handle("add-cliente", requireRole('administrador')(withAudit('Clientes', 'alta')(
+ipcMain.handle("add-cliente", requireStaff(withAudit('Clientes', 'alta')(
     async (event, cliente) => {
         return await createCliente(cliente);
     }
 )));
 
-ipcMain.handle("update-cliente", requireRole('administrador')(withAudit('Clientes', 'modificacion')(
+ipcMain.handle("update-cliente", requireStaff(withAudit('Clientes', 'modificacion')(
     async (event, id, data) => {
         return await updateCliente(id, data);
     }
 )));
 
-ipcMain.handle("get-cliente-dependencias", requireRole('administrador')(async (event, id) => {
+ipcMain.handle("get-cliente-dependencias", requireStaff(async (event, id) => {
     return await getClienteDependencias(id);
 }));
 
-ipcMain.handle("desactivar-cliente", requireRole('administrador')(withAudit('Clientes', 'baja')(
+ipcMain.handle("desactivar-cliente", requireStaff(withAudit('Clientes', 'baja')(
     async (event, id) => {
         return await setClienteActivo(id, 0);
     }
 )));
 
-ipcMain.handle("reactivar-cliente", requireRole('administrador')(withAudit('Clientes', 'modificacion')(
+ipcMain.handle("reactivar-cliente", requireStaff(withAudit('Clientes', 'modificacion')(
     async (event, id) => {
         return await setClienteActivo(id, 1);
     }
 )));
 
 // ======================================================
-// PROVEEDORES (todo: solo administrador, ni lectura para empleado)
+// PROVEEDORES (administrador y empleado: lectura y escritura)
 // ======================================================
 
-ipcMain.handle("get-proveedores", requireRole('administrador')(async () => {
+ipcMain.handle("get-proveedores", requireStaff(async () => {
     return await getProveedores();
 }));
 
-ipcMain.handle("get-proveedor-by-id", requireRole('administrador')(async (event, id) => {
+ipcMain.handle("get-proveedor-by-id", requireStaff(async (event, id) => {
     return await getProveedorById(id);
 }));
 
-ipcMain.handle("add-proveedor", requireRole('administrador')(withAudit('Proveedores', 'alta')(
+ipcMain.handle("add-proveedor", requireStaff(withAudit('Proveedores', 'alta')(
     async (event, proveedor) => {
         return await guardarProveedor(proveedor);
     }
 )));
 
-ipcMain.handle("update-proveedor", requireRole('administrador')(withAudit('Proveedores', 'modificacion')(
+ipcMain.handle("update-proveedor", requireStaff(withAudit('Proveedores', 'modificacion')(
     async (event, id, data) => {
         return await updateProveedor(id, data);
     }
 )));
 
-ipcMain.handle("desactivar-proveedor", requireRole('administrador')(withAudit('Proveedores', 'baja')(
+ipcMain.handle("desactivar-proveedor", requireStaff(withAudit('Proveedores', 'baja')(
     async (event, id) => {
         return await setProveedorActivo(id, 0);
     }
 )));
 
-ipcMain.handle("reactivar-proveedor", requireRole('administrador')(withAudit('Proveedores', 'modificacion')(
+ipcMain.handle("reactivar-proveedor", requireStaff(withAudit('Proveedores', 'modificacion')(
     async (event, id) => {
         return await setProveedorActivo(id, 1);
     }
 )));
 
 // ======================================================
-// INVENTARIO (lectura: admin y empleado / escritura: solo admin)
+// INVENTARIO (administrador y empleado: lectura y escritura)
 // ======================================================
 
 ipcMain.handle("get-inventario", async () => {
@@ -274,32 +287,32 @@ ipcMain.handle("get-tipos-producto", async () => {
     return await getTiposProducto();
 });
 
-ipcMain.handle("guardar-producto", requireRole('administrador')(withAudit('Inventario', 'alta')(
+ipcMain.handle("guardar-producto", requireStaff(withAudit('Inventario', 'alta')(
     async (event, producto) => {
         return await guardarProducto(producto);
     }
 )));
 
-ipcMain.handle("eliminar-producto", requireRole('administrador')(withAudit('Inventario', 'baja')(
+ipcMain.handle("eliminar-producto", requireStaff(withAudit('Inventario', 'baja')(
     async (event, id) => {
         return await eliminarProducto(id);
     }
 )));
 
-ipcMain.handle("reactivar-producto", requireRole('administrador')(withAudit('Inventario', 'modificacion')(
+ipcMain.handle("reactivar-producto", requireStaff(withAudit('Inventario', 'modificacion')(
     async (event, id) => {
         return await reactivarProducto(id);
     }
 )));
 
-ipcMain.handle("update-producto", requireRole('administrador')(withAudit('Inventario', 'modificacion')(
+ipcMain.handle("update-producto", requireStaff(withAudit('Inventario', 'modificacion')(
     async (event, id, data) => {
         return await updateProductoInv(id, data);
     }
 )));
 
 // ======================================================
-// PROYECTOS (lectura: admin y empleado / escritura: solo admin)
+// PROYECTOS (administrador y empleado: lectura y escritura)
 // ======================================================
 
 ipcMain.handle("get-proyectos", async () => {
@@ -314,25 +327,25 @@ ipcMain.handle("get-proyecto-by-id", async (event, id) => {
   return await getProyectoById(id);
 });
 
-ipcMain.handle("guardar-proyecto", requireRole('administrador')(withAudit('Proyectos', 'alta')(
+ipcMain.handle("guardar-proyecto", requireStaff(withAudit('Proyectos', 'alta')(
     async (event, proyecto) => {
         return await guardarProyecto(proyecto);
     }
 )));
 
-ipcMain.handle("update-proyecto", requireRole('administrador')(withAudit('Proyectos', 'modificacion')(
+ipcMain.handle("update-proyecto", requireStaff(withAudit('Proyectos', 'modificacion')(
     async (event, id, data) => {
         return await updateProyecto(id, data);
     }
 )));
 
-ipcMain.handle("eliminar-proyecto", requireRole('administrador')(withAudit('Proyectos', 'baja')(
+ipcMain.handle("eliminar-proyecto", requireStaff(withAudit('Proyectos', 'baja')(
     async (event, id) => {
         return await eliminarProyecto(id);
     }
 )));
 
-ipcMain.handle("reactivar-proyecto", requireRole('administrador')(withAudit('Proyectos', 'modificacion')(
+ipcMain.handle("reactivar-proyecto", requireStaff(withAudit('Proyectos', 'modificacion')(
     async (event, id) => {
         return await reactivarProyecto(id);
     }
@@ -359,10 +372,11 @@ ipcMain.handle("delete-especialidad", requireRole('administrador')(withAudit('Es
 )));
 
 // ======================================================
-// EMPLEADOS (solo administrador, ni lectura para empleado)
+// EMPLEADOS (escritura: solo administrador / lectura del listado: también empleado)
 // ======================================================
 
-ipcMain.handle("get-empleados", requireRole('administrador')(async () => {
+// Lectura abierta al empleado: la usa el formulario de Proyectos para asignar personal.
+ipcMain.handle("get-empleados", requireStaff(async () => {
     return await getEmpleados();
 }));
 
@@ -383,30 +397,30 @@ ipcMain.handle("delete-empleado", requireRole('administrador')(withAudit('Emplea
 )));
 
 // ======================================================
-// FACTURACIÓN (solo administrador, ni lectura para empleado)
+// FACTURACIÓN (administrador y empleado: lectura y escritura)
 // ======================================================
 
-ipcMain.handle("get-facturacion", requireRole('administrador')(withAudit('Facturación', 'acceso')(
+ipcMain.handle("get-facturacion", requireStaff(withAudit('Facturación', 'acceso')(
     async () => {
         return await getFacturas();
     }
 )));
 
-ipcMain.handle("get-facturacion-resumen", requireRole('administrador')(withAudit('Facturación', 'acceso')(
+ipcMain.handle("get-facturacion-resumen", requireStaff(withAudit('Facturación', 'acceso')(
     async () => {
         return await getFacturasResumen();
     }
 )));
 
 // Las facturas activas no se eliminan: primero pasan a borrador.
-ipcMain.handle("set-factura-en-borrador", requireRole('administrador')(withAudit('Facturación', 'modificacion')(
+ipcMain.handle("set-factura-en-borrador", requireStaff(withAudit('Facturación', 'modificacion')(
     async (event, id_facturacion, en_borrador) => {
         return await setFacturaEnBorrador(id_facturacion, en_borrador);
     }
 )));
 
 // Eliminación definitiva: el backend solo la permite para facturas en borrador.
-ipcMain.handle("eliminar-factura-definitiva", requireRole('administrador')(withAudit('Facturación', 'baja')(
+ipcMain.handle("eliminar-factura-definitiva", requireStaff(withAudit('Facturación', 'baja')(
     async (event, id_facturacion) => {
         return await eliminarFacturaDefinitiva(id_facturacion);
     }
@@ -417,7 +431,7 @@ ipcMain.handle("eliminar-factura-definitiva", requireRole('administrador')(withA
 // falla (p. ej. proyecto sin cliente), nunca llega a crear items.
 ipcMain.handle(
     "add-facturacion",
-    requireRole("administrador")(
+    requireStaff(
         withAudit("Facturación", "alta")(
             async (event, id_proyecto, fecha) => {
                 const factura = await crearFactura(id_proyecto, fecha);
@@ -428,46 +442,46 @@ ipcMain.handle(
     )
 );
 
-ipcMain.handle("get-factura-detalle", requireRole('administrador')(withAudit('Facturación', 'acceso')(
+ipcMain.handle("get-factura-detalle", requireStaff(withAudit('Facturación', 'acceso')(
     async (event, id_facturacion) => {
         return await getFacturaDetalle(id_facturacion);
     }
 )));
 
-ipcMain.handle("get-items-factura", requireRole('administrador')(async (event, id_facturacion) => {
+ipcMain.handle("get-items-factura", requireStaff(async (event, id_facturacion) => {
     return await getItemsDeFactura(id_facturacion);
 }));
 
-ipcMain.handle("agregar-item-manual", requireRole('administrador')(withAudit('Facturación', 'modificacion')(
+ipcMain.handle("agregar-item-manual", requireStaff(withAudit('Facturación', 'modificacion')(
     async (event, id_facturacion, item) => {
         return await agregarItemManual(id_facturacion, item);
     }
 )));
 
-ipcMain.handle("eliminar-item-factura", requireRole('administrador')(withAudit('Facturación', 'modificacion')(
+ipcMain.handle("eliminar-item-factura", requireStaff(withAudit('Facturación', 'modificacion')(
     async (event, id_item) => {
         return await eliminarItemFactura(id_item);
     }
 )));
 
-ipcMain.handle("get-pagos-factura", requireRole('administrador')(async (event, id_facturacion) => {
+ipcMain.handle("get-pagos-factura", requireStaff(async (event, id_facturacion) => {
     return await getPagosDeFactura(id_facturacion);
 }));
 
-ipcMain.handle("agregar-pago", requireRole('administrador')(withAudit('Facturación', 'modificacion')(
+ipcMain.handle("agregar-pago", requireStaff(withAudit('Facturación', 'modificacion')(
     async (event, id_facturacion, pago) => {
         return await agregarPago(id_facturacion, pago);
     }
 )));
 
-ipcMain.handle("eliminar-pago", requireRole('administrador')(withAudit('Facturación', 'modificacion')(
+ipcMain.handle("eliminar-pago", requireStaff(withAudit('Facturación', 'modificacion')(
     async (event, id_pago) => {
         return await eliminarPago(id_pago);
     }
 )));
 
 // ======================================================
-// PRODUCTOS ASIGNADOS A PROYECTO (lectura: admin y empleado / escritura: admin)
+// PRODUCTOS ASIGNADOS A PROYECTO (administrador y empleado: lectura y escritura)
 // ======================================================
  
 ipcMain.handle("get-productos-proyecto", async (event, id_proyecto) => {
@@ -478,35 +492,35 @@ ipcMain.handle("get-paneles-proyecto", async (event, id_proyecto) => {
     return await getPanelesDeProyecto(id_proyecto);
 });
  
-ipcMain.handle("asignar-producto-proyecto", requireRole('administrador')(withAudit('Proyectos', 'modificacion')(
+ipcMain.handle("asignar-producto-proyecto", requireStaff(withAudit('Proyectos', 'modificacion')(
     async (event, id_proyecto, id_producto, cantidad) => {
         return await asignarProductoProyecto(id_proyecto, id_producto, cantidad);
     }
 )));
  
-ipcMain.handle("quitar-producto-proyecto", requireRole('administrador')(withAudit('Proyectos', 'modificacion')(
+ipcMain.handle("quitar-producto-proyecto", requireStaff(withAudit('Proyectos', 'modificacion')(
     async (event, id_proyecto, id_producto) => {
         return await quitarProductoProyecto(id_proyecto, id_producto);
     }
 )));
  
 // ======================================================
-// SIMULACIÓN (solo administrador)
+// SIMULACIÓN (administrador y empleado: lectura y escritura)
 // ======================================================
 
-ipcMain.handle("add-simulacion", requireRole('administrador')(async (event, datos) => {
+ipcMain.handle("add-simulacion", requireStaff(async (event, datos) => {
     return await crearSimulacion(datos);
 }));
  
-ipcMain.handle("get-simulaciones", requireRole('administrador')(async () => {
+ipcMain.handle("get-simulaciones", requireStaff(async () => {
     return await getSimulaciones();
 }));
  
-ipcMain.handle("get-simulacion-by-id", requireRole('administrador')(async (event, id) => {
+ipcMain.handle("get-simulacion-by-id", requireStaff(async (event, id) => {
     return await getSimulacionById(id);
 }));
  
-ipcMain.handle("delete-simulacion", requireRole('administrador')(async (event, id) => {
+ipcMain.handle("delete-simulacion", requireStaff(async (event, id) => {
     return await eliminarSimulacion(id);
 }));
 
@@ -536,6 +550,7 @@ app.whenReady().then(async () => {
     } catch (error) {
         console.error('Error inicializando la base de datos:', error);
     }
+    Menu.setApplicationMenu(null); // sin barra File / Edit / View / Window / Help
     createWindow();
 }).catch((error) => {
     console.error("An error occurred during app initialization:", error);

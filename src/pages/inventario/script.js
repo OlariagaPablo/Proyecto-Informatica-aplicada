@@ -254,7 +254,7 @@ const ICONO_CAJA = `<svg viewBox="0 0 24 24" width="30" height="30" fill="none" 
   <path d="M12 22V12"></path>
 </svg>`;
 
-// El empleado solo consulta: no ve el alta ni la columna de acciones.
+// Administrador y empleado pueden modificar; solo otros roles quedan en modo lectura.
 let rolConsultado = false;
 let soloLectura = false;
 
@@ -264,7 +264,7 @@ async function detectarSoloLectura() {
 
   try {
     const usuario = await window.authAPI?.getCurrentUser?.();
-    soloLectura = !!usuario && usuario.rol !== "administrador";
+    soloLectura = !!usuario && !["administrador", "empleado"].includes(usuario.rol);
   } catch (error) {
     console.error("No se pudo obtener el usuario actual:", error);
     soloLectura = false;

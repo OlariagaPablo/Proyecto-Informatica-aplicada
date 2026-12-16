@@ -95,6 +95,14 @@
 
         const esAdmin = usuario.rol === "administrador";
 
+        // El empleado opera Proveedores, Facturación y Simulación (además de Clientes, Inventario y Proyectos)
+        if (usuario.rol === "empleado") {
+          ["nav-proveedores", "nav-facturacion", "nav-simulacion"].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.style.display = "";
+          });
+        }
+
         if (esAdmin) {
           ["nav-proveedores", "nav-facturacion", "nav-simulacion", "nav-divider", "nav-empleados",
            "nav-especialidades", "nav-usuarios", "nav-auditoria", "card-empleados"]
