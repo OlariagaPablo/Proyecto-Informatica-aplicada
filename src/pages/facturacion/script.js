@@ -411,11 +411,13 @@ function crearFilaFactura(factura) {
       </span>
     </td>
     <td class="celda-acciones" data-label="Acciones">
-      <button class="btn-detalle" type="button" data-id="${id}" title="Ver detalle de la factura #${id}" aria-label="Ver detalle de la factura #${id}">
-        ${ICONO_OJO}
-        <span>Ver detalle</span>
-      </button>
-      ${acciones}
+      <div class="acciones-factura">
+        <button class="btn-detalle" type="button" data-id="${id}" title="Ver detalle de la factura #${id}" aria-label="Ver detalle de la factura #${id}">
+          ${ICONO_OJO}
+          <span>Ver detalle</span>
+        </button>
+        ${acciones}
+      </div>
     </td>
   `;
 
