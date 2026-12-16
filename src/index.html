@@ -26,7 +26,6 @@
       <li id="nav-especialidades" style="display:none;"><a href="./pages/especialidad/especialidades.html" title="Especialidades"><i class="ti ti-certificate"></i><span>Especialidades</span></a></li>
       <li id="nav-usuarios" style="display:none;"><a href="./pages/usuarios/usuarios.html" title="Usuarios"><i class="ti ti-user-cog"></i><span>Usuarios</span></a></li>
       <li id="nav-auditoria" style="display:none;"><a href="./pages/auditoria/auditoria.html" title="Auditoría"><i class="ti ti-history"></i><span>Auditoría</span></a></li>
-      <li id="nav-configuracion" style="display:none;"><a href="./pages/configuracion.html" title="Configuración"><i class="ti ti-settings"></i><span>Configuración</span></a></li>
     </ul>
   </aside>
 
@@ -98,7 +97,7 @@
 
         if (esAdmin) {
           ["nav-proveedores", "nav-facturacion", "nav-simulacion", "nav-divider", "nav-empleados",
-           "nav-especialidades", "nav-usuarios", "nav-auditoria", "nav-configuracion", "card-empleados"]
+           "nav-especialidades", "nav-usuarios", "nav-auditoria", "card-empleados"]
             .forEach((id) => {
               const el = document.getElementById(id);
               if (el) el.style.display = "";
